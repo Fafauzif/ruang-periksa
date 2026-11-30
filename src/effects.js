@@ -12,6 +12,7 @@ const cues = {
   reply: { frequencies: [587], duration: 0.11, level: 0.017 },
   exam: { frequencies: [349, 466], duration: 0.18, level: 0.021 },
   complete: { frequencies: [392, 494, 587], duration: 0.26, level: 0.023 },
+  bell: { frequencies: [660, 990, 1320], duration: 0.68, level: 0.055 },
   paper: { frequencies: [330], duration: 0.09, level: 0.013 },
 };
 

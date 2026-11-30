@@ -1,4 +1,6 @@
 import { cases, caseById } from './cases.js';
+import { neuroVariants } from './neuro-cases.js';
+import { obgynVariants } from './obgyn-cases.js';
 
 const reply = (id, en) => ({ id: [id], en: [en] });
 const response = (response, responseEn) => ({ response, responseEn });
@@ -20,7 +22,7 @@ function variant(stationId, { topics, actions = {}, additionalReferences = [], .
   return {
     ...station,
     stationId,
-    sprite: spriteFor[stationId],
+    sprite: spriteFor[stationId] ?? station.sprite,
     ...details,
     topics: { ...station.topics, ...topics },
     groups: station.groups.map(group => ({
@@ -126,6 +128,7 @@ function cranialIdentity(name, date, dateEn) {
 
 const bayu = variant('cranial', {
   id: 'cranial-hearing',
+  simulation: { hearing: 'conductive-left', rapd: null },
   sprite: 'bayu',
   name: 'Pak Bayu',
   age: 49,
@@ -164,6 +167,11 @@ const bayu = variant('cranial', {
     ),
     weber: finding('Lebih jelas di kiri, Dok.', 'It’s louder in my left ear.',
       'Bunyi Weber terdengar lebih kuat di telinga kiri.', 'Weber sound is louder in the left ear.'),
+    'hearing-interpret': finding(
+      'Begitu ya, Dok.', 'I see.',
+      'Pola skrining mendukung gangguan konduktif di kiri; lanjutkan dengan otoskopi dan audiometri sesuai indikasi.',
+      'The screening pattern suggests left conductive loss. Use otoscopy and audiometry as indicated.',
+    ),
   },
   additionalReferences: [reference(
     'NCBI Bookshelf · Cranial nerve testing',
@@ -223,6 +231,11 @@ const dewi = variant('cranial', {
     'puff-cheeks': finding('Udaranya keluar dari sisi kanan.', 'Air escapes on the right.',
       'Udara keluar dari sudut bibir kanan saat pasien berusaha menggembungkan pipi.',
       'Air escapes at the right corner of the mouth as the patient tries to puff her cheeks.'),
+    'corneal-sim': finding(
+      'Silakan, Dok.', 'All right.',
+      'Kedipan kanan lemah saat kornea simulasi sisi mana pun dirangsang; kedipan kiri tetap ada. Pola ini sesuai gangguan eferen CN VII kanan.',
+      'The right blink is weak when either simulated cornea is stimulated. The left blink is preserved. This fits right CN VII efferent dysfunction.',
+    ),
   },
 });
 
@@ -250,6 +263,47 @@ const raniGlasses = variant('cranial', {
     'American Academy of Ophthalmology · The 8-point eye exam',
     'https://www.aao.org/young-ophthalmologists/yo-info/article/how-to-conduct-eight-point-ophthalmology-exam',
   )],
+});
+
+const hearingSensorineural = variant('cranial', {
+  id: 'cranial-hearing-sensorineural',
+  sprite: 'bayu',
+  name: 'Pak Bayu',
+  age: 49,
+  simulation: { hearing: 'sensorineural-right', rapd: null },
+  complaint: 'Pendengaran kanan perlahan menurun dengan denging unilateral.',
+  complaintEn: 'Gradually declining right hearing with unilateral tinnitus.',
+  brief: 'Lakukan pemeriksaan saraf kranialis dengan perhatian pada pendengaran. Bandingkan uji Rinne dan Weber, lalu usulkan evaluasi lanjutan.',
+  briefEn: 'Examine the cranial nerves with attention to hearing. Compare Rinne and Weber, then suggest further assessment.',
+  opening: 'Saya makin susah menangkap percakapan dari kanan. Kadang ada denging di telinga itu.',
+  openingEn: 'It’s getting harder to follow conversations from my right. Sometimes that ear rings.',
+  topics: {
+    identity: reply('Saya Bayu Hartono. Saya lahir 22 Juli 1977.', 'I’m Bayu Hartono. I was born on 22 July 1977.'),
+    chief_complaint: reply('Saya datang karena telinga kanan sulit menangkap percakapan.', 'I came in because my right ear struggles to pick up conversation.'),
+    hearing: reply('Di kanan lebih pelan. Kadang berdenging, tapi saya tidak merasakan vertigo.', 'It’s quieter on the right. I sometimes hear ringing, but I haven’t had vertigo.'),
+    onset: reply('Perlahan dalam enam bulan terakhir, bukan mendadak.', 'Gradually over the past six months, never suddenly.'),
+  },
+  suggestions: [
+    suggestion('identity', 'Boleh sebutkan nama dan tanggal lahir?', 'Could I confirm your name and date of birth?', false),
+    suggestion('chief_complaint', 'Apa yang membawa Bapak ke sini?', 'What brings you in today?', false),
+    suggestion('onset', 'Sejak kapan pendengaran berubah?', 'When did your hearing change?'),
+    suggestion('hearing', 'Telinga mana yang terasa sulit mendengar?', 'Which ear has been harder to hear with?'),
+    suggestion('consent', 'Bolehkah saya memeriksa Bapak?', 'May I examine you?', false),
+  ],
+  actions: {
+    identity: cranialIdentity('Bayu Hartono', '22 Juli 1977', '22 July 1977'),
+    'hearing-screen': finding('Yang kanan terdengar samar.', 'It was softer on the right.',
+      'Respons terhadap bisikan berkurang di kanan.', 'Whispered speech is reduced on the right.'),
+    rinne: finding('Saya mendengar lagi di dekat telinga, tapi di kanan lebih pelan.', 'I hear it again near the ear, but it’s quieter on the right.',
+      'Hantaran udara melebihi tulang bilateral.', 'Air conduction exceeds bone conduction in each ear.'),
+    weber: finding('Lebih keras di kiri.', 'It is louder on the left.',
+      'Weber melateralisasi ke kiri.', 'Weber lateralises to the left.'),
+    'hearing-interpret': finding(
+      'Bagaimana cara memastikannya, Dok?', 'How will you check that?',
+      'Skrining mendukung penurunan sensorineural kanan. Atur otoskopi dan audiometri; kehilangan pendengaran mendadak memerlukan penilaian segera.',
+      'Screening suggests right sensorineural loss. Arrange otoscopy and audiometry. Sudden hearing loss needs urgent assessment.',
+    ),
+  },
 });
 
 const sariFollowup = variant('implant', {
@@ -293,11 +347,12 @@ const lilaCompanion = variant('apn', {
 const baseEncounters = cases.map(station => ({
   ...station,
   stationId: station.id,
-  sprite: spriteFor[station.id],
+  sprite: spriteFor[station.id] ?? station.sprite,
 }));
 
 const variants = [
   dimas, bayu, dewi, raniGlasses, sariFollowup, nisaPriorExperience, lilaCompanion,
+  hearingSensorineural, ...neuroVariants, ...obgynVariants,
 ];
 
 export const encounterById = new Map([...baseEncounters, ...variants].map(entry => [entry.id, entry]));

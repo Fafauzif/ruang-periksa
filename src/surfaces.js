@@ -1,6 +1,54 @@
 import { assessAttempt, stationDuration } from './assessment.js';
+import { artImage, patientArtFor, roomArtFor, stationDepartment } from './station-view.js';
 
 const stationKey = encounter => encounter.stationId || encounter.id;
+const tracks = [
+  ['neuro','Neurologi','Neurology','stethoscope'],
+  ['obgyn','Obstetri & Ginekologi','Obstetrics & Gynaecology','heart-pulse'],
+  ['procedures','Prosedur & Lab Keterampilan','Procedures & Skills Lab','flask-conical'],
+];
+
+export function trackForStation(encounter) {
+  return encounter.track || (encounter.kind === 'procedure' ? 'procedures' : 'neuro');
+}
+
+export function renderDesk({L,labels,btn,icon,escape}, {active} = {}) {
+  const links = [
+    ['circuit','timer',L('Sirkuit OSCE','OSCE circuit'),L('Ujian dengan 3 atau 5 stasiun dan batas waktu.','A timed mock exam with 3 or 5 stations.')],
+    ['flash-drills','scan-eye',L('Kuis tanda klinis','Spot the sign'),L('Kenali temuan dan urutan pemeriksaan dalam dua menit.','Two minutes to recognise signs and recall examination steps.')],
+    ['labs','box',L('Lab klinis 3D','3D clinical labs'),L('Pelajari anatomi uterus dan posisi janin.','Explore uterine anatomy and fetal positions.')],
+    ['journal','book-open',labels().book,L('Buka riwayat sesi dan hasil pemeriksaan.','Open your session history and examination results.')],
+    ['readiness','heart-pulse',L('Kesiapan OSCE','OSCE readiness'),L('Lihat progres dan bagian yang perlu dilatih.','See your progress and what to practise next.')],
+  ];
+  return `<main id="game" class="lobby desk" tabindex="-1">
+    <header class="desk-header">
+      <p>${icon('stethoscope')} ${L('Meja jaga','Nurses’ desk')}</p>
+      ${btn(labels().settings,'settings','settings','type="button" class="quiet"')}
+    </header>
+    <section class="desk-scene" aria-labelledby="desk-title">
+      ${artImage('nurses-station','class="desk-art" fetchpriority="high"')}
+      <div class="desk-brand">
+        <h1 id="desk-title">Ruang<br>Periksa</h1>
+        <p>${L('Simulasi keterampilan klinis dan OSCE','Clinical skills and OSCE simulation')}</p>
+        <div class="desk-actions">
+          ${btn(L('Buka berkas pasien','Open patient files'),'files','folder-open','type="button" class="gold"')}
+          ${active ? btn(L('Lanjutkan stasiun','Resume station'),'continue','door-open',`type="button" class="quiet" data-id="${escape(active.id)}"`) : ''}
+        </div>
+      </div>
+    </section>
+    <nav class="desk-shortcuts" aria-label="${L('Kegiatan latihan','Training activities')}">
+      <ul>
+        ${links.map(([action,symbol,name,description]) => `<li>
+          <button type="button" class="desk-link" data-act="${action}">
+            ${icon(symbol)}<span><strong>${name}</strong><small>${description}</small></span>${icon('chevron-right')}
+          </button>
+        </li>`).join('')}
+        <li class="desk-letter-slot">${btn(L('Untukmu','For you'),'note','heart','type="button" class="desk-letter"')}</li>
+      </ul>
+    </nav>
+  </main>`;
+}
+
 const focus = {
   'motor-reflex': ['Tonus, kekuatan, dan refleks', 'Tone, strength, and reflexes'],
   cranial: ['Fungsi saraf kepala dan leher', 'Cranial nerves of the head and neck'],
@@ -23,44 +71,20 @@ export function stationObjective(L, encounter) {
   return L(...(objectives[encounter.id] || objectives[stationKey(encounter)] || [encounter.brief, encounter.briefEn || encounter.brief]));
 }
 
-const art = {
-  exam: ['exam-room', 1672, 941],
-  lab: ['skills-lab', 1672, 941],
-  rani: ['room', 1536, 1024],
-  mira: ['mira-neutral', 768, 512],
-  dimas: ['dimas', 374, 491],
-  bayu: ['bayu', 361, 492],
-  dewi: ['dewi', 364, 475],
-  sari: ['sari', 360, 498],
-  nisa: ['nisa', 366, 494],
-  lila: ['lila', 363, 492],
-  implant: ['kit-implant', 641, 614],
-  iud: ['kit-iud', 641, 614],
-  apn: ['kit-apn', 641, 613],
-};
-
-function image([name,width,height], className, fallback = '') {
-  return `<img class="${className}" src="/art/${name}.webp" alt="" width="${width}" height="${height}" loading="lazy" decoding="async" data-fallback="${fallback}">`;
-}
-
 function preview(encounter, patient = false) {
   const key = stationKey(encounter);
-  const isProcedure = encounter.kind === 'procedure';
-  const isRani = key === 'cranial' && !encounter.sprite;
-  const room = isProcedure ? art.lab : isRani ? art.rani : art.exam;
-  const sprite = patient
-    ? art[encounter.sprite] || (key === 'motor-reflex' ? art.mira : null)
-    : isProcedure ? art[key] : key === 'motor-reflex' ? art.mira : null;
-  const type = isProcedure && !patient ? 'kit' : encounter.sprite || (key === 'motor-reflex' ? 'mira' : '');
-  return `<span class="dossier-art ${type ? 'art-'+type : ''}" aria-hidden="true">${image(room,'dossier-room',room === art.exam ? '' : '/art/exam-room.webp')}${sprite ? image(sprite,'dossier-figure') : ''}</span>`;
+  const kit = encounter.kind === 'procedure' && !patient;
+  const room = roomArtFor(encounter);
+  const sprite = kit ? `kit-${key}` : patientArtFor(encounter);
+  const type = kit ? 'kit' : sprite.startsWith('mira-') ? 'mira' : '';
+  return `<span class="dossier-art ${type ? 'art-'+type : ''}" aria-hidden="true">
+    ${artImage(room,'class="dossier-room" loading="lazy" decoding="async"',room === 'exam-room' ? '' : 'exam-room')}
+    ${sprite ? artImage(sprite,'class="dossier-figure" loading="lazy" decoding="async"') : ''}
+  </span>`;
 }
 
 function stationType(L, encounter) {
   return encounter.kind === 'exam' ? 'OSCE' : L('Prosedur','Procedure');
-}
-
-function department(L, encounter) {
-  return encounter.room === 'Poli Saraf' ? L('Poli Saraf','Neurology clinic') : L('Lab Keterampilan','Skills lab');
 }
 
 function percent(L, ratio) {
@@ -95,19 +119,18 @@ function scoreStamp(L, cardRecords) {
 
 export function renderPicker({L,field,icon,escape}, {cases,attempts,recordCase}) {
   const progress = records(attempts,recordCase);
-  const departments = new Map();
-  for (const entry of cases) {
-    if (!departments.has(entry.room)) departments.set(entry.room, []);
-    departments.get(entry.room).push(entry);
-  }
-  return [...departments.entries()].map(([room, entries], index) => `<section class="case-department" aria-labelledby="case-department-${index}">
-    <h3 id="case-department-${index}">${escape(department(L,entries[0]) || room)}</h3>
+  const departments = tracks.map(([id,name,nameEn,symbol]) => ({id,label:L(name,nameEn),symbol,entries:cases.filter(entry => trackForStation(entry) === id)}))
+    .filter(department => department.entries.length);
+  return `<nav class="picker-index" aria-label="${L('Jalur latihan','Training tracks')}">
+    ${departments.map(({id,label,symbol,entries}) => `<a href="#picker-${id}">${icon(symbol)}<span>${label}</span><small class="numerals">${entries.length}</small></a>`).join('')}
+  </nav>` + departments.map(({id,label,symbol,entries}) => `<section class="case-department" id="picker-${id}" aria-labelledby="picker-title-${id}" tabindex="-1">
+    <h3 id="picker-title-${id}">${icon(symbol)}${label}</h3>
     <ul class="dossier-grid">${entries.map(entry => `<li>
       <button type="button" class="dossier-card" data-act="brief" data-id="${escape(entry.id)}">
         ${preview(entry)}
         <span class="dossier-card-body">
           <strong>${escape(field(entry,'title'))}</strong>
-          <span class="dossier-focus">${L(...focus[stationKey(entry)])}</span>
+          <span class="dossier-focus">${escape(field(entry,'focus') || L(...(focus[stationKey(entry)] || [entry.brief,entry.briefEn || entry.brief])))}</span>
           <span class="dossier-type">${icon(entry.kind === 'exam' ? 'clock' : 'clipboard')}
             ${stationType(L,entry)} <span aria-hidden="true">·</span>
             ${entry.kind === 'exam' ? L('7 / 14 mnt','7 / 14 min') : L('Tanpa batas waktu','Untimed')}
@@ -130,13 +153,15 @@ export function renderTicket({L,labels,btn,icon,escape,field}, encounter) {
     <div class="ticket-chart">
       <div class="ticket-preview">
         ${preview(encounter,true)}
-        <span class="ticket-caption"><strong>${escape(encounter.name)}</strong><small>${department(L,encounter)}</small></span>
+        <span class="ticket-caption"><strong>${escape(encounter.name)}</strong><small>${escape(stationDepartment(L,encounter))}</small></span>
       </div>
       <dl class="ticket-notes">
         <div><dt>${labels().chief}</dt><dd>${escape(field(encounter,'complaint'))}</dd></div>
         <div><dt>${labels().task}</dt><dd>${escape(stationObjective(L,encounter))}</dd></div>
       </dl>
     </div>
+    ${encounter.equipment?.length ? `<details class="ticket-equipment"><summary>${L('Peralatan di ruang periksa','Equipment in the exam room')}${icon('chevron-down')}</summary>
+      <ul>${encounter.equipment.map(([name,nameEn]) => `<li>${escape(L(name,nameEn))}</li>`).join('')}</ul></details>` : ''}
     ${encounter.kind === 'exam' ? `<fieldset class="ticket-modes"><legend>${L('Mode stasiun','Station mode')}</legend>
       <div>${choices.map(([value,label,duration]) => `<label class="ticket-mode">
         <input type="radio" name="station-mode" value="${value}" ${value === 'practice' ? 'checked' : ''}>
@@ -170,8 +195,11 @@ export function renderLogbook({L,btn,icon,escape,field,modeName,displayDate}, {a
   return `<dl class="journal-overview">
     ${metrics.map(([label,value]) => `<div><dt>${label}</dt><dd>${value === '' ? `<small>${L('Belum ada','None yet')}</small>` : escape(value)}</dd></div>`).join('')}
   </dl>
-  <div class="surface-filters" aria-label="${L('Saring buku jaga','Filter shift journal')}">
-    ${filters.map(([id,label]) => btn(label,'journal-filter',null,`aria-pressed="${filter === id}" data-id="${id}"`)).join('')}
+  <div class="journal-controls">
+    <div class="surface-filters" aria-label="${L('Saring buku jaga','Filter shift journal')}">
+      ${filters.map(([id,label]) => btn(label,'journal-filter',null,`aria-pressed="${filter === id}" data-id="${id}"`)).join('')}
+    </div>
+    ${btn(L('Kesiapan OSCE','OSCE readiness'),'readiness','heart-pulse','class="paper-control"')}
   </div>
   ${visible.length ? `<ul class="journal-list">
     ${visible.map(({attempt,encounter,result}) => `<li>
@@ -216,7 +244,7 @@ export function renderSettings({L,btn,icon,escape,field}, {prefs,models,user,isC
         <p>${icon(user ? 'cloud' : 'book-open')}
           ${user ? `<span>${escape(user.email || L('Akun terhubung','Account connected'))}</span>` : `<span>${L('Mode tamu · progres tersimpan di perangkat','Guest mode · progress saved on this device')}</span>`}
         </p>
-        ${isCloudConfigured ? btn(user ? L('Akun dan sinkronisasi','Account and sync') : L('Masuk untuk AI dan mikrofon','Sign in for AI and microphone'),'account','cloud','class="paper-control"') : ''}
+        ${btn(user ? L('Akun dan sinkronisasi','Account and sync') : isCloudConfigured ? L('Masuk untuk AI dan mikrofon','Sign in for AI and microphone') : L('Akun Ruang Periksa','Ruang Periksa account'),'account','cloud','class="paper-control"')}
       </div>
       ${user ? setting('autoDebrief',L('Ulas dengan AI setelah stasiun','Review with AI after each station')) : ''}
     </section>

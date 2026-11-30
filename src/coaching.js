@@ -192,7 +192,97 @@ const apn = [
 ];
 
 const stationTopics = { 'motor-reflex': motor, cranial, implant, iud, apn };
-const sourceRank = { consent: 0, hygiene: 1, explain: 2, escalation: 3, 'review-status': 4, 'check-comfort': 5 };
+const clinicalGuides = {
+  'upper-limb-neuro': [
+    ['biceps', /\b(?:biseps|biceps|palu refleks|reflex hammer)\b/u,
+      ['Sangga lengan. Letakkan ibu jari pada tendon biseps lalu ketuk ibu jari; ulang di sisi lain.',
+        'Support the arm. Place your thumb over the biceps tendon and tap your thumb. Repeat on the other side.']],
+    ['shoulder-abduction', /\b(?:mrc|kekuatan|power|abduction|abduksi)\b/u,
+      ['Jika lengan dapat terangkat melawan gravitasi tetapi kalah terhadap sebagian tahanan, catat 4/5.',
+        'If the arm lifts against gravity and tolerates some resistance but gives way, record 4/5.']],
+  ],
+  'lower-limb-neuro': [
+    ['romberg', /\b(?:romberg|gaya berjalan|gait|balance|keseimbangan)\b/u,
+      ['“Rapatkan kaki dan lihat ke depan. Saya akan berjaga di samping. Sekarang tutup mata sebentar.”',
+        '“Put your feet together and look ahead. I’ll stand nearby. Now close your eyes briefly.”']],
+    ['plantar', /\b(?:babinski|plantar|refleks kaki|foot reflex)\b/u,
+      ['Contoh pelaporan dewasa: “Respons plantar fleksi bilateral.” Jika ibu jari berekstensi, jelaskan sisinya.',
+        'Example adult report: “Plantar responses are flexor bilaterally.” If the great toe extends, state which side.']],
+  ],
+  'eye-fundoscopy': [
+    ['swinging-light', /\b(?:rapd|pupil|senter|flashlight)\b/u,
+      ['Jika kedua pupil melebar relatif saat cahaya berpindah dari kanan ke kiri, laporkan RAPD kiri.',
+        'If both pupils relatively dilate when the light moves from right to left, report a left RAPD.']],
+    ['optic-disc', /\b(?:papil|fundus|funduskopi|fundoscopy|optic disc|papilloedema|papilledema)\b/u,
+      ['Sebutkan warna dan batas papil. Batas kabur dengan elevasi dan pembuluh yang tersamar perlu penilaian segera sesuai konteks.',
+        'Report disc colour and margins. Elevation with blurred margins and obscured vessels requires urgent assessment in context.']],
+  ],
+  'dix-hallpike-epley': [
+    ['dix-observe', /\b(?:dix|hallpike|nistagmus|nystagmus|vertigo|bppv)\b/u,
+      ['Contoh pola kanal posterior: vertigo singkat dan nistagmus torsional-ke-atas muncul setelah jeda pada sisi yang diprovokasi.',
+        'An example posterior canal pattern is brief vertigo and torsional upbeating nystagmus after a short delay on the provoked side.']],
+    ['epley-turn', /\b(?:epley|reposisi|reposition)\b/u,
+      ['Untuk sisi kanan, pertahankan ekstensi yang aman ketika memutar kepala ke kiri pada langkah kedua.',
+        'For a right-sided manoeuvre, maintain safe extension as the head turns toward the left on the second step.']],
+  ],
+  'pregnant-abdomen': [
+    ['sfh', /\b(?:sfh|fundal height|tinggi fundus|pita ukur|tape)\b/u,
+      ['Catat tinggi fundus dalam sentimeter dan letakkan pada grafik kunjungan agar perubahan dari waktu ke waktu terlihat.',
+        'Record fundal height in centimetres and plot it on the visit chart so the trend can be reviewed.']],
+    ['leopold-lateral', /\b(?:leopold|punggung|fetal back|presentasi|presentation|breech|bokong)\b/u,
+      ['Satu sisi terasa halus dan berkesinambungan, sisi lain terasa beberapa tonjolan kecil. Laporkan letak punggung berdasarkan sisi yang halus.',
+        'One side feels smooth and continuous and the other has several small parts. Report the back on the smooth side.']],
+  ],
+  'speculum-exam': [
+    ['insert-speculum', /\b(?:spekulum|speculum|insersi|insertion)\b/u,
+      ['“Saya akan memasukkan alat yang masih tertutup. Beri tahu saya jika mulai nyeri atau ingin berhenti.”',
+        '“I’m going to insert the closed instrument. Tell me if it hurts or you’d like me to stop.”']],
+    ['remove-speculum', /\b(?:lepas|menarik|withdraw|remove|removal)\b/u,
+      ['Kendurkan pengunci sambil menyisakan celah agar serviks dapat dilewati. Tutup bilah hanya setelah bebas.',
+        'Release the lock and keep a small gap to clear the cervix. Close the blades only once they are clear.']],
+  ],
+  'bimanual-pv': [
+    ['assess-cervix', /\b(?:serviks|cervix|cervical motion|nyeri gerak)\b/u,
+      ['“Saya akan menggerakkan leher rahim perlahan. Tolong beri tahu bila terasa nyeri.”',
+        '“I’ll move the cervix gently now. Please tell me if it hurts.”']],
+    ['assess-adnexa', /\b(?:adneksa|adnexa|ovarium|ovaries)\b/u,
+      ['Selesaikan pemeriksaan setiap sisi dan laporkan apakah ditemukan massa atau nyeri tekan.',
+        'Examine each side and report whether there was a mass or tenderness.']],
+  ],
+  'cervical-smear': [
+    ['collect-smear', /\b(?:sikat|broom|brush|putaran|turns|smear)\b/u,
+      ['Untuk Cervex-Brush pada skenario ini, tempatkan bulu tengah pada ostium dan lakukan lima putaran searah jarum jam.',
+        'For the Cervex-Brush in this case, place the central bristles at the os and complete five clockwise turns.']],
+    ['fix-sample', /\b(?:vial|media|fiksasi|fixation|transfer)\b/u,
+      ['Pindahkan sampel langsung sesuai petunjuk vial. Cocokkan identitas dengan formulir sebelum mengirim.',
+        'Transfer the sample immediately according to the vial instructions. Match the identifiers to the request before sending.']],
+  ],
+  'vaginal-swabs': [
+    ['lower-vaginal-swab', /\b(?:naat|vaginal swab|swab vagina|klamidia|chlamydia)\b/u,
+      ['Periksa permintaan tes dan media sebelum membuka swab. Gunakan swab vagina bila diminta untuk NAAT.',
+        'Check the requested test and medium before opening the swab. Use a vaginal swab when requested for NAAT.']],
+    ['endocervical-swab', /\b(?:endoserviks|endocervical|kultur|culture)\b/u,
+      ['Jika jenis atau media swab untuk kultur gonokokus meragukan, konfirmasi kepada laboratorium sebelum mengambil sampel.',
+        'If unsure which swab or medium is needed for gonococcal culture, check with the laboratory before sampling.']],
+  ],
+  'breast-exam': [
+    ['palpate-upper-outer', /\b(?:benjolan|lump|kuadran|quadrant|palpasi|palpation)\b/u,
+      ['Contoh dokumentasi: “Massa padat, sekitar 3 cm, payudara kiri arah pukul 2, berjarak 4 cm dari puting.”',
+        'Sample documentation: “Firm mass, approximately 3 cm, left breast at 2 o’clock, 4 cm from the nipple.”']],
+    ['palpate-axilla', /\b(?:aksila|axilla|ketiak|nodes|kelenjar)\b/u,
+      ['Sangga lengan agar otot rileks; lakukan pencarian sistematis di kedua aksila.',
+        'Support the arm so the muscles relax. Examine both axillae systematically.']],
+  ],
+  'obstetric-history': [
+    ['ask-vision', /\b(?:sakit kepala|headache|vision|visual|penglihatan|buram)\b/u,
+      ['“Sejak sakit kepala mulai, apakah penglihatan kabur, ada kilatan, atau bagian yang tampak gelap?”',
+        '“Since the headache started, have you noticed blurred vision, flashing lights or dark patches?”']],
+    ['escalation', /\b(?:preeklamsia|pre eclampsia|preeclampsia|hipertensi|hypertension|eskalasi|escalate)\b/u,
+      ['Jika tekanan darah sangat tinggi bersama nyeri kepala progresif, segera hubungi tim obstetri sambil melanjutkan penilaian awal.',
+        'If blood pressure is severely raised with a progressive headache, contact the obstetric team immediately while continuing the initial assessment.']],
+  ],
+};
+const sourceRank = { consent: 0, hygiene: 1, explain: 2, escalation: 3, 'review-status': 4, 'check-comfort': 5, chaperone: 6, 'safety-screen': 7, 'confirm-internal': 8 };
 
 function languageFor({ text, language }) {
   return patientLanguage(text, language);
@@ -219,7 +309,14 @@ function rubricRows(caseData) {
 }
 
 function topics(caseData) {
-  return [...(stationTopics[caseData?.stationId || caseData?.id] ?? []), consent, opening];
+  const id = caseData?.stationId || caseData?.id;
+  const guides = clinicalGuides[id] || [];
+  if (!guides.length) return [...(stationTopics[id] || []), consent, opening];
+  const actions = new Map(actionTopics(caseData).map(entry => [entry.id, entry]));
+  return [...guides.flatMap(([key, aliases, example]) => {
+    const entry = actions.get(actionPrefix + key);
+    return entry ? [{ ...entry, aliases, example }] : [];
+  }), consent, opening];
 }
 
 function actionTopics(caseData) {
@@ -232,7 +329,9 @@ function actionTopics(caseData) {
 }
 
 export function coachOptions(caseData) {
-  return [...topics(caseData), ...actionTopics(caseData)];
+  const prompts = topics(caseData);
+  const included = new Set(prompts.map(entry => entry.id));
+  return [...prompts, ...actionTopics(caseData).filter(entry => !included.has(entry.id))];
 }
 
 export function coachPrompts(caseData, language = 'id') {

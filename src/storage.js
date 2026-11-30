@@ -1,5 +1,3 @@
-import { createClient } from '@supabase/supabase-js'
-
 const env = import.meta.env ?? {}
 const projectUrl = env.VITE_SUPABASE_URL?.trim()
 const publicKey = env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
@@ -13,7 +11,12 @@ const legacyKey = userId => `before-the-bell:attempts:v1:${userId ?? 'guest'}`
 
 function client() {
   if (!isCloudConfigured) throw new Error('Sinkronisasi belum dikonfigurasi.')
-  cloud ??= createClient(projectUrl, publicKey)
+  cloud ??= import('@supabase/supabase-js')
+    .then(({ createClient }) => createClient(projectUrl, publicKey))
+    .catch(error => {
+      cloud = undefined
+      throw error
+    })
   return cloud
 }
 
@@ -81,20 +84,25 @@ export function setupCloud(onAuth) {
   }
 
   let disposed = false
-  const { data: { subscription } } = client().auth.onAuthStateChange((event, session) => {
-    const user = session?.user ?? null
-    const changed = currentUser?.id !== user?.id
-    currentUser = user
-    if (event === 'INITIAL_SESSION' || changed) {
-      // Leave the auth callback before starting other Supabase requests.
-      setTimeout(() => {
-        if (!disposed && currentUser?.id === user?.id) onAuth(user)
-      }, 0)
-    }
-  })
+  let unsubscribe
+  void client().then(connection => {
+    if (disposed) return
+    const { data: { subscription } } = connection.auth.onAuthStateChange((event, session) => {
+      const user = session?.user ?? null
+      const changed = currentUser?.id !== user?.id
+      currentUser = user
+      if (event === 'INITIAL_SESSION' || changed) {
+        // Leave the auth callback before starting other Supabase requests.
+        setTimeout(() => {
+          if (!disposed && currentUser?.id === user?.id) onAuth(user)
+        }, 0)
+      }
+    })
+    unsubscribe = () => subscription.unsubscribe()
+  }).catch(() => { if (!disposed) onAuth(null) })
   return () => {
     disposed = true
-    subscription.unsubscribe()
+    unsubscribe?.()
   }
 }
 
@@ -105,7 +113,7 @@ function accountId(expectedUserId) {
 }
 
 export async function getCloudAttempts(expectedUserId) {
-  const { data, error } = await client()
+  const { data, error } = await (await client())
     .from('practice_attempts')
     .select('payload')
     .eq('user_id', accountId(expectedUserId))
@@ -117,7 +125,7 @@ export async function getCloudAttempts(expectedUserId) {
 export async function putCloudAttempt(attempt, expectedUserId) {
   const payload = normalizeAttempt(attempt)
   if (!payload) throw new Error('Data latihan tidak valid.')
-  const { data, error } = await client().rpc('save_practice_attempt', {
+  const { data, error } = await (await client()).rpc('save_practice_attempt', {
     expected_user_id: accountId(expectedUserId),
     attempt_data: payload,
     attempt_updated_at: new Date(payload.updatedAt).toISOString(),
@@ -127,7 +135,7 @@ export async function putCloudAttempt(attempt, expectedUserId) {
 }
 
 export async function signIn(email, password) {
-  const { error } = await client().auth.signInWithPassword({
+  const { error } = await (await client()).auth.signInWithPassword({
     email: email.trim(),
     password,
   })
@@ -135,14 +143,14 @@ export async function signIn(email, password) {
 }
 
 export async function signOut() {
-  const { error } = await client().auth.signOut({ scope: 'local' })
+  const { error } = await (await client()).auth.signOut({ scope: 'local' })
   if (error) throw error
 }
 
 export async function getAccessToken() {
   if (!isCloudConfigured) return null
   try {
-    const { data, error } = await client().auth.getSession()
+    const { data, error } = await (await client()).auth.getSession()
     return error ? null : data.session?.access_token ?? null
   } catch {
     return null

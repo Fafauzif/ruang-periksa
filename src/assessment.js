@@ -132,6 +132,7 @@ export function assessAttempt(station, attempt) {
     id: group.id,
     title: group.title,
     titleEn: group.titleEn,
+    domain: group.domain,
     rows: scoringRows(group.actions.filter(row => attempt.mode !== 'drill' || target.has(row.id)), !legacy)
       .map(row => gradeRow(row, assessment, attempt, legacy)),
   })).filter(group => group.rows.length);

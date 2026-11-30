@@ -119,19 +119,23 @@ main:focus, #dialog-title:focus, #procedure-bench-title:focus { outline: 0; }
   border-radius: var(--radius-lg); padding: 0;
   width: min(658px, calc(100% - 24px));
   max-height: calc(100svh - 28px);
+  max-height: calc(100dvh - 28px);
   box-shadow: var(--highlight-paper), var(--shadow-floating);
 }
+.dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
 .dialog::backdrop { background: rgba(19, 34, 32, .73); }
 .dialog-head {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex: 0 0 auto;
   padding: 12px clamp(12px, 2.4vw, 25px);
   background: var(--surface-paper-recessed); border-bottom: 1px solid var(--hairline-paper);
 }
 .dialog-head h2 { font-size: clamp(1.42rem, 3.6vw, 2.2rem); }
 .dialog-content {
   padding: clamp(12px, 2.4vw, 25px);
-  max-height: calc(100svh - 100px);
+  min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   scrollbar-color: var(--accent-brass-deep) var(--surface-paper-recessed);
   overflow-wrap: anywhere;
 }
@@ -148,7 +152,10 @@ input, textarea, select {
 input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: 1; }
 input:is([type=checkbox], [type=radio]) { accent-color: var(--accent-tile); min-block-size: auto; cursor: pointer; }
 #auth label, #auth input { display: block; width: 100%; }
-#auth input { margin: 6px 0; }
+#auth label { font-size: .87rem; font-weight: 680; }
+#auth input { margin: 6px 0 12px; font-size: 1rem; }
+#auth [role="status"] { color: var(--ink-secondary); font-size: .84rem; }
+#auth [role="status"]:empty { display: none; }
 .report-label { display: block; margin-block: 8px 5px; font-weight: 645; }
 .report-field { width: 100%; resize: vertical; }
 

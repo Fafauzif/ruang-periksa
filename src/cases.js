@@ -1,6 +1,8 @@
 import { caseInfo, dialogue, groups, references } from './cranial.js';
 import { groupEnglish, cranialEnglish } from './cranial-en.js';
 import { extraCases } from './extra-cases.js';
+import { cranialAdditions, cranialSources, neuroCases } from './neuro-cases.js';
+import { obgynCases } from './obgyn-cases.js';
 
 const english = [
   ['Why are you here today?', 'I was asked to come for a routine check. I don’t have any particular complaints.'],
@@ -13,13 +15,18 @@ const english = [
 ];
 const intents = ['chief_complaint','vision','hearing','smell','pain','swallow','medication'];
 const cranial = {
-  ...caseInfo, id:'cranial', kind:'exam', title:'Saraf kranialis', titleEn:'Cranial nerves', room:'Poli Saraf',
+  ...caseInfo, id:'cranial', kind:'exam', track:'neuro', roomEn:'Neurology clinic',
+  simulation:{hearing:'normal', rapd:null}, title:'Saraf kranialis', titleEn:'Cranial nerves', room:'Poli Saraf',
   name:'Rani Prasetya', age:38,
   complaint:'Pemeriksaan saraf rutin, tanpa keluhan khusus.',
   complaintEn:'Routine cranial nerve examination, with no specific complaint.',
   openingEn:'Good morning, Doctor. I was asked to come for an examination. Should I sit here?',
   briefEn:'Perform a cranial nerve examination. Include preparation, examination and closure.',
-  groups:groups.map(group => ({...group,titleEn:groupEnglish[group.id],actions:group.actions.map(row => ({...row,...cranialEnglish[row.id]}))})), references,
+  groups: groups.map(group => ({
+    ...group, titleEn:groupEnglish[group.id],
+    actions: [...group.actions.map(row => ({...row,...cranialEnglish[row.id]})), ...(cranialAdditions[group.id] || [])],
+  })),
+  references: [...references, ...cranialSources],
   topics:{
     ...Object.fromEntries(dialogue.map((line, i) => [intents[i], {id:[line.response], en:[english[i][1]], keywords:line.keywords}])),
     identity:{id:['Nama saya Rani Prasetya, umur 38 tahun.'],en:['My name is Rani Prasetya. I’m 38.']},
@@ -32,5 +39,9 @@ const cranial = {
   ],
 };
 
-export const cases = [extraCases[0], cranial, ...extraCases.slice(1)];
+export const cases = [
+  {...extraCases[0], track:'neuro', roomEn:'Neurology clinic'}, cranial,
+  ...extraCases.slice(1).map(entry => ({...entry, track:'procedures', roomEn:'Clinical skills lab'})),
+  ...neuroCases, ...obgynCases,
+];
 export const caseById = new Map(cases.map(entry => [entry.id,entry]));

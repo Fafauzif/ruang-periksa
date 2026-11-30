@@ -46,6 +46,20 @@ export const topicDescriptions = {
   smell: 'Sense of smell or taste.',
   swallow: 'Swallowing, voice, coughing while eating, or choking.',
   greeting: 'A greeting or polite introduction.',
+  gestation: 'Gestational age, due date, or dating scan.',
+  fetal_movement: 'The frequency, pattern or change in fetal movements.',
+  obstetric_warning: 'Vaginal bleeding during pregnancy, possible fluid leakage or contractions.',
+  upper_abdominal_pain: 'Epigastric or right upper quadrant pain, including pain under the ribs in pregnancy.',
+  swelling: 'New swelling of the face, hands, ankles or feet.',
+  neurologic: 'Red flags including sudden onset, acute weakness, speech changes, double vision, seizures, fever or neck stiffness.',
+  family_history: 'Medical or pregnancy conditions in family members.',
+  social: 'Home support, safety, or domestic circumstances.',
+  chaperone: 'Offers or asks about a trained clinical chaperone.',
+  pregnancy: 'Possibility of pregnancy or pregnancy testing before an examination.',
+  bleeding: 'Menstrual flow, intermenstrual or postcoital bleeding.',
+  discharge: 'Vaginal or nipple discharge.',
+  neck: 'Risks for positional testing such as neck problems, pain, injury, restricted movement or surgery.',
+  bladder: 'Bladder or bowel disturbance, or saddle numbness in a patient with leg symptoms.',
 };
 
 const patterns = [
@@ -138,9 +152,18 @@ export function localIntents(caseData, { text, context } = {}) {
     }
   }
   const matched = [...new Set(matches)];
-  if (matched.length) {
-    const contextual = ['onset', 'pain', 'function', 'laterality', 'history', 'medications'].some(key => matched.includes(key));
-    return matched.filter(key => !(contextual && ['symptoms', 'complaint', 'chief_complaint'].includes(key))).slice(0, 3);
+  const duplicate = {
+    gestation: ['identity'],
+    family_history: ['history'],
+    upper_abdominal_pain: ['pain'],
+    neck: ['pain'],
+    bladder: ['pain'],
+  };
+  const suppressed = new Set(matched.flatMap(key => duplicate[key] || []));
+  const topics = matched.filter(key => !suppressed.has(key));
+  if (topics.length) {
+    const contextual = ['onset', 'pain', 'function', 'laterality', 'history', 'medications'].some(key => topics.includes(key));
+    return topics.filter(key => !(contextual && ['symptoms', 'complaint', 'chief_complaint'].includes(key))).slice(0, 3);
   }
   const previous = context?.lastIntent;
   if (valid.has(previous) && /^(?:terus|lalu|bagaimana|gimana|maksud ibu|and then|what else|again|can you repeat)\b/u.test(normalized)) return [previous];
@@ -180,7 +203,7 @@ export async function sendPatient(caseData, { text, intent, model = defaultModel
   const fallback = () => resolveLocal(caseData, { text, intent, language, context });
   if (intent || !accessToken || !text?.trim() || requestsGameAnswer(text) || text.length > maxPatientText) return fallback();
 
-  const deadline = AbortSignal.timeout(5200);
+  const deadline = AbortSignal.timeout(12000);
   const requestSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
   try {
     const response = await fetch('/api/patient', {

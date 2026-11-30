@@ -1,0 +1,367 @@
+.exam-widget {
+  color-scheme: light;
+  color: var(--ink-primary);
+  font-family: var(--font-ui);
+  display: grid;
+  gap: .8rem;
+  min-inline-size: 0;
+  padding: clamp(.8rem, 2vw, 1.25rem);
+  border: 1px solid var(--hairline-paper);
+  border-radius: var(--radius-md);
+  background: var(--surface-paper);
+  box-shadow: var(--shadow-card);
+}
+.exam-instrument {
+  display: grid;
+  gap: .85rem;
+  min-inline-size: 0;
+}
+.exam-heading {
+  display: grid;
+  gap: .28rem;
+}
+.exam-heading h3 {
+  font: 620 clamp(1.32rem, 2.8vw, 1.7rem)/1.13 var(--font-display);
+}
+.exam-heading p, .exam-instruction {
+  font-size: .86rem;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+.exam-instrument h4 {
+  font: 620 1.1rem/1.2 var(--font-display);
+  margin: 0;
+}
+.exam-output {
+  padding: .68rem .84rem;
+  border-block: 1px solid var(--hairline-paper);
+  border-inline-start: 3px solid var(--accent-tile);
+  border-radius: var(--radius-sm);
+  background: var(--tint-tile);
+  min-block-size: 2.85rem;
+  font-size: .86rem;
+  line-height: 1.45;
+}
+.exam-output:empty {
+  background: var(--surface-paper-raised);
+  border-inline-start-color: var(--hairline-paper);
+}
+.exam-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+}
+.exam-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .3em;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  border: 1px solid #b59e79;
+  border-radius: var(--radius-sm);
+  padding: .45rem .65rem;
+  background: var(--surface-paper-raised);
+  color: var(--ink-primary);
+  font: 650 .8rem/1.25 var(--font-ui);
+  text-align: start;
+  overflow-wrap: anywhere;
+  box-shadow: var(--highlight-paper);
+}
+.exam-control:hover,
+.exam-control[aria-pressed=true] {
+  background: #efd9a9;
+  border-color: #927041;
+}
+.exam-control:focus-visible {
+  outline: 3px solid var(--focus-paper);
+  outline-offset: 2px;
+  z-index: 3;
+}
+.exam-control.exam-visited {
+  background: var(--tint-tile);
+  border-color: #87a298;
+}
+.exam-control.exam-drop-ready {
+  outline: 3px solid var(--accent-tile);
+  outline-offset: 2px;
+  z-index: 3;
+}
+.exam-tool {
+  background: #315c4e;
+  color: #fff5de;
+  border-color: #315c4e;
+  box-shadow: none;
+}
+.exam-tool:hover, .exam-tool[aria-pressed=true] {
+  background: #244a3f;
+  color: #fff5de;
+  border-color: #244a3f;
+}
+[data-w-source], [data-w-pan] {
+  touch-action: none;
+  cursor: grab;
+}
+[data-w-source]:active, [data-w-pan]:active { cursor: grabbing; }
+.exam-map-layout,
+.exam-fundus-layout {
+  display: grid;
+  grid-template-columns: minmax(155px, .9fr) minmax(200px, 1.1fr);
+  align-items: start;
+  gap: .8rem;
+}
+.exam-actions {
+  display: grid;
+  gap: .42rem;
+}
+.exam-actions > .exam-control { justify-content: start; }
+.exam-map,
+.exam-pose,
+.exam-speculum-view {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin: 0;
+  min-inline-size: 0;
+  block-size: auto;
+  border: 1px solid var(--hairline-paper);
+  border-radius: var(--radius-md);
+  background: radial-gradient(ellipse at 45% 42%, #fbefcf, #ecddc0);
+}
+.exam-map { aspect-ratio: 1 / 1; }
+.exam-map figcaption,
+.exam-speculum-view figcaption {
+  position: absolute;
+  inset: auto 0 .22rem;
+  display: block;
+  padding: .2rem .35rem;
+  text-align: center;
+  font-size: .72rem;
+  color: var(--ink-secondary);
+  pointer-events: none;
+}
+.exam-diagram {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  fill: #e9bf9f;
+  stroke: #976d51;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.exam-diagram-line {
+  fill: none;
+  stroke: #a67050;
+  stroke-width: 1.2px;
+}
+.exam-diagram .exam-tape-visual {
+  fill: none;
+  stroke: #3f6553;
+  stroke-width: 5px;
+  stroke-dasharray: 2 1;
+}
+.exam-map .exam-map-button,
+.exam-map .exam-map-pin {
+  position: absolute;
+  inset-inline-start: var(--point-x);
+  inset-block-start: var(--point-y);
+  transform: translate(-50%, -50%);
+  z-index: 1;
+}
+.exam-map .exam-map-pin {
+  border-radius: 50%;
+  min-inline-size: 35px;
+  min-block-size: 35px;
+  padding: .17rem;
+  background: #f8e8bd;
+  box-shadow: 0 0 0 2px #fbf1d4aa;
+  font-family: var(--font-instrument);
+}
+.exam-map .exam-map-pin[aria-pressed=true] { background: #edc77c; z-index: 2; }
+.exam-map .exam-map-pin.exam-visited { background: #dce6dc; }
+.exam-map .exam-map-pin span { display: none; }
+.exam-limb { min-block-size: 230px; }
+.exam-limb .exam-diagram { block-size: calc(100% - 1rem); }
+.exam-limb .exam-map-pin { margin-block-start: -.2rem; }
+.exam-react .exam-diagram {
+  animation: exam-reflex 340ms ease-out;
+  transform-origin: 52% 40%;
+}
+@keyframes exam-reflex {
+  0%, 100% { transform: rotate(0); }
+  36% { transform: rotate(1.7deg); }
+}
+.exam-grader,
+.exam-subpanel {
+  padding: .7rem;
+  display: grid;
+  gap: .7rem;
+  border: 1px solid var(--hairline-paper);
+  border-radius: var(--radius-sm);
+  background: var(--surface-paper-raised);
+}
+.exam-grader p {
+  color: var(--ink-secondary);
+  font-size: .85rem;
+}
+.exam-subheading { display: flex; align-items: center; gap: .55rem; }
+.exam-eye-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .7rem;
+}
+.exam-eye {
+  display: grid;
+  gap: .3rem;
+  justify-items: center;
+  padding: .25rem;
+  border-radius: var(--radius-md);
+  background: #eee0c2;
+}
+.exam-eye svg {
+  width: 100%;
+  height: auto;
+  max-inline-size: 145px;
+}
+.exam-eye .exam-control {
+  width: 100%;
+  justify-content: center;
+  text-align: center;
+}
+.exam-eye .exam-pupil {
+  transition: r 170ms ease-out;
+}
+.exam-light-on { background: #efe0af; }
+.exam-slider {
+  display: grid;
+  gap: .35rem;
+  color: var(--ink-secondary);
+  font-size: .84rem;
+}
+.exam-slider span { display: flex; justify-content: space-between; gap: .5rem; }
+.exam-slider output { font-family: var(--font-instrument); color: var(--ink-primary); }
+.exam-slider input {
+  width: 100%;
+  min-block-size: 44px;
+  margin: 0;
+  accent-color: var(--accent-tile);
+}
+.exam-fundus {
+  display: grid;
+  place-items: center;
+  margin: 0;
+}
+.exam-scope {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  inline-size: min(100%, 235px);
+  aspect-ratio: 1;
+  border: 7px solid #2c3e35;
+  border-radius: 50%;
+  background: #3b231d;
+  box-shadow: 0 0 0 1px #aaa67e;
+}
+.exam-scope img {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  transform: scale(var(--scope-scale, 1));
+  transform-origin: var(--scope-x) var(--scope-y);
+  transition: transform-origin 240ms ease;
+}
+.exam-aperture {
+  inline-size: 65%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #8c461f88, #381e12);
+}
+.exam-aperture.exam-red-reflex { background: radial-gradient(circle, #dc7045, #873d22 48%, #381e12 72%); }
+.exam-pose { aspect-ratio: 26/18; }
+.exam-couch { fill: #a9baa3; stroke: #5e7462; stroke-width: 2px; }
+.exam-nystagmus { fill: #2b251e; animation: exam-nystagmus .42s 7; }
+@keyframes exam-nystagmus {
+  50% { transform: translate(1px, -1.5px) rotate(-8deg); }
+}
+.exam-abdomen { inline-size: min(100%, 350px); justify-self: center; }
+.exam-abdomen .exam-map-button, .exam-breast .exam-map-button {
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+  padding-inline: .4rem;
+}
+.exam-breast { inline-size: min(100%, 350px); }
+.exam-patient-left .exam-diagram { scale: -1 1; }
+.exam-speculum-view {
+  display: grid;
+  place-items: center;
+  min-block-size: 168px;
+  aspect-ratio: 1.15;
+}
+.exam-speculum-view img {
+  inline-size: min(80%, 230px);
+  block-size: auto;
+  max-block-size: 200px;
+  object-fit: contain;
+}
+.exam-speculum-plate { inline-size: min(96%, 260px); position: relative; }
+.exam-speculum-view .exam-speculum-plate img {
+  inline-size: 100%;
+  block-size: auto;
+}
+.exam-speculum-plate svg { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
+.exam-equipment {
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  gap: .15rem;
+  padding: .2rem;
+}
+.exam-equipment-image {
+  inline-size: 48px;
+  block-size: 42px;
+  object-fit: contain;
+  pointer-events: none;
+}
+.exam-instrument progress {
+  width: 100%;
+  accent-color: #315c4e;
+}
+
+@media (max-width: 570px) {
+  .exam-map-layout, .exam-fundus-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .exam-map, .exam-pose {
+    inline-size: min(100%, 300px);
+    justify-self: center;
+  }
+  .exam-actions {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
+  }
+  .exam-actions > :is(h4, p, progress, .exam-tool) {
+    grid-column: 1 / -1;
+  }
+  .exam-choices .exam-control {
+    min-inline-size: 44px;
+  }
+  .exam-map .exam-map-pin {
+    min-inline-size: 36px;
+    min-block-size: 36px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .exam-widget *, .exam-widget *::before, .exam-widget *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.app-reduced .exam-widget *, .app-reduced .exam-widget *::before, .app-reduced .exam-widget *::after {
+  animation: none !important;
+  transition: none !important;
+}

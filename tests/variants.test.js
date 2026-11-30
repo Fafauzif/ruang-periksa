@@ -6,14 +6,15 @@ import { resolveLocal } from '../src/patient.js';
 
 const action = (entry, id) => entry.groups.flatMap(group => group.actions).find(row => row.id === id);
 
-test('all five stations rotate compatible bilingual encounters and retain original case IDs', () => {
+test('legacy stations retain their cast and every station rotates compatible bilingual encounters', () => {
+  const legacyStations = new Set(['motor-reflex', 'cranial', 'implant', 'iud', 'apn']);
   const cast = new Set();
   for (const station of cases) {
     const encounters = encountersFor(station.id);
     assert.equal(encounterById.get(station.id), encounters[0]);
     assert.ok(encounters.length > 1);
     for (const encounter of encounters) {
-      cast.add(encounter.name);
+      if (legacyStations.has(station.id)) cast.add(encounter.name);
       assert.equal(encounter.stationId, station.id);
       assert.deepEqual(
         encounter.groups.map(group => group.actions.map(row => row.id)),
@@ -32,14 +33,13 @@ test('all five stations rotate compatible bilingual encounters and retain origin
 
 test('new draws skip previously seen charts, then select the one played least recently', () => {
   const draws = encountersFor('cranial');
-  const attempts = [{ caseId: draws[0].id, startedAt: 10 }];
-  assert.equal(pickEncounter('cranial', attempts), draws[1]);
-  attempts.push({ caseId: draws[1].id, startedAt: 20 });
-  attempts.push({ caseId: draws[2].id, startedAt: 30 });
-  assert.equal(pickEncounter('cranial', attempts), draws[3]);
-  attempts.push({ caseId: draws[3].id, startedAt: 40 });
+  const attempts = [];
+  for (const [i, chart] of draws.entries()) {
+    assert.equal(pickEncounter('cranial', attempts), chart);
+    attempts.push({ caseId: chart.id, startedAt: (i + 1) * 10 });
+  }
   assert.equal(pickEncounter('cranial', attempts), draws[0]);
-  attempts.push({ caseId: draws[0].id, startedAt: 50 });
+  attempts.push({ caseId: draws[0].id, startedAt: (draws.length + 1) * 10 });
   assert.equal(pickEncounter('cranial', attempts), draws[1]);
   assert.equal(encounterById.get(attempts[2].caseId), draws[2]);
 });

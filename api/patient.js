@@ -127,7 +127,7 @@ export default async function patient(req, res) {
         method: 'POST',
         headers,
         body: JSON.stringify(buildPatientRequest(caseData, fields)),
-        signal: AbortSignal.timeout(2800),
+        signal: AbortSignal.timeout(6500),
       });
       if (response.ok) intents = parseProviderResult(caseData, await response.json());
     } catch {

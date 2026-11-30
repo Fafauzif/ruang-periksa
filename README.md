@@ -1,21 +1,32 @@
-# Ruang Periksa
+# Ruang Periksa v4
 
-Ruang Periksa is a bilingual clinical skills game. Click the folder on the nurses’ desk to choose a station or open the shift journal to revisit old runs. Each station places the patient beside a tabbed clinical dossier. Open Findings, History, or Checklist to see the current record. The procedure bench contains the lab steps and its stage button takes you directly to the controls.
+Ruang Periksa is a bilingual OSCE simulator set in an Indonesian teaching hospital. Open **Berkas pasien / Patient files** to practise a station, or use the Nurses’ Desk to start a timed circuit, take a flash-drill, explore anatomy or review your shift journal. Bahasa Indonesia and English cover case briefings, patient dialogue, interactions, and feedback.
 
 ## Update an existing copy
 
-Extract the ZIP directly into the existing repository root and replace matching files. `package.json`, `index.html`, `api/`, and `src/` should sit at the same level they did before. The archive excludes Git metadata, deployment settings, private environment files, dependencies and build output. Check the changed files, then commit and push as usual.
+Extract `ruang-periksa-v4.zip` into the existing repository root and replace matching files. `package.json`, `index.html`, `api/`, and `src/` should sit at the same level as before. Run `npm ci`, `npm test`, then `npm run build` before deploying.
 
-Version 4 uses the same local save keys and database schema as versions 2 and 3. Existing completed attempts keep their previous scoring rules. Keep the Vercel domain and Supabase project the same to continue using those saves. A project that already deployed both included SQL migrations needs no new migration for this update.
+Version 4 uses the same attempt keys and Supabase schema as versions 2 and 3. Keep the Vercel domain and Supabase project to continue using those saves. A project that has deployed both included SQL migrations needs no new migration.
 
-## Play modes
+## Stations
 
-- **Latihan / Practice** is untimed. Open the checklist to track actions. Use the tutor to ask about the station or request a worked example.
-- **OSCE 7 menit** finishes with a practice score and a checklist. The checklist starts hidden and remains available through its toggle.
-- **Lomba 14 menit / 14-minute competition** keeps a separate findings report. The score covers recorded actions. The report stays available for reflection.
-- **Implant, IUD and APN** use a procedure workbench. Drag tools to their destination, or select a tool then activate a destination by click or keyboard. Tap an item already in the tray to return it before confirming the setup. Respond to scenario cues and clinical decisions. The workbench assesses simulation decisions and workflow on a manikin.
+| Track | Stations |
+| --- | --- |
+| Neurology | Motor power and reflexes, cranial nerves with corneal and hearing tests, upper-limb neurology, lower-limb neurology, eyes and fundoscopy, Dix–Hallpike and Epley. |
+| Obstetrics and gynaecology | Pregnant abdomen, speculum examination, bimanual vaginal examination, cervical screening, vaginal swabs, breast examination, and obstetric history for headache in pregnancy. |
+| Procedures | Contraceptive implant, IUD, and normal birth care (APN) simulation. |
 
-The shift journal records the mode, score, and whether the checklist was opened in a timed attempt. A scored review links to the action record. Use **Perlu dilatih / Needs practice** to retry a specific criterion. Cases rotate across twelve authored encounters and eight patient characters. Replay this case uses the same chart.
+The 11 new examination stations each have at least two fictional patient charts. The package includes 36 encounters across all 16 stations. Opening a station again rotates the chart. **Replay this case** returns to the same chart. Use the station's references and your programme's assessment rubric for supervised clinical practice. Case data, observations, and scoring come from authored material and do not depend on an AI response.
+
+## Practice and review
+
+- **Practice** is untimed, with coaching, a checklist, and a record of findings. **OSCE simulation** runs for seven minutes and **Competition simulation** for 14 minutes. Competition also accepts a written findings report. Implant, IUD and APN use the simulator's untimed procedure bench.
+- **Exam workbenches** link body maps and instrument controls to the station rubric. Use clicks, taps, keyboard selection, or pointer drag where available. The clinical tray provides the station's actions and the dossier keeps observations and dialogue.
+- **OSCE circuit** links three or five timed stations in a neurology, obstetrics and gynaecology, or mixed circuit. Each station has a one-minute door brief and a seven-minute exam. Turn on sound under Settings to hear the bell. Reopening a circuit uses the original clock and attempt records. The final report groups scored criteria by communication, technique, findings, and closure and safety.
+- **Flash-drills** offer five two-minute decks, from cranial nerve signs to pregnancy red flags. The cited rationale appears after each answer. **Readiness** uses completed attempts to show track mastery and brings missed criteria and cards back on a spaced schedule.
+- **Clinical labs** include fetal orientation and cardinal movements of labour, plus uterine, adnexal, ligament and arterial anatomy. The anatomy models load on demand. Both labs retain interactive diagrams and quizzes in 2D if WebGL is unavailable or reduced motion is enabled.
+
+The journal keeps each station's score, mode and whether a timed checklist was opened. Use **Needs practice** to retry a criterion. Circuit progress and flash-drill results stay in browser storage for the current account or guest session. Signed-in station attempt records can sync through Supabase.
 
 ## Run locally
 
@@ -47,10 +58,9 @@ Using the new package on the same browser and origin imports Before the Bell sav
 
 1. In Supabase, apply the SQL migrations in `supabase/migrations/` in filename order. If you are using the same project that already ran Before the Bell's `20261129000000_practice_attempts.sql`, apply only the new `20261130000000_ai_quota.sql`.
 2. Enable the Email provider and disable public signup for private play. Create the allowed user manually under **Authentication → Users**. If the dashboard requires a password, use a securely generated one.
-3. Configure custom SMTP to send to external recipients. In the **Magic Link** email template, include `{{ .Token }}` so the app can accept the emailed code.
-4. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` and redeploy. The publishable key is meant for the browser. Row-level security restricts attempts to their owner.
+3. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` and redeploy. The publishable key is meant for the browser. Row-level security restricts attempts to their owner.
 
-[Supabase email OTP](https://supabase.com/docs/guides/auth/auth-email-passwordless) · [Custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp)
+[Supabase password sign-in](https://supabase.com/docs/guides/auth/passwords)
 
 ## Enable OpenRouter and voice
 
@@ -67,7 +77,7 @@ Add these server-only variables to the same Vercel project and redeploy.
 
 Use separate server keys and never prefix them with `VITE_`. The private routes use the signed-in account and the allowlist. Once the included quota migration is active, the server permits 60 OpenRouter requests shared by the patient, tutor, and debrief, plus 30 transcription requests per allowed user per UTC day. The two features can be enabled separately. The Google developer benefit applies on the associated Google billing account. OpenRouter has its own billing.
 
-OpenRouter matches questions to authored responses and can select which scored skill to highlight in the debrief. The case defines the patient's facts, consent responses, exam observations, and scoring. The tutor uses station references and authored material. By default you request an AI debrief from the results sheet. Turn on **Review with AI after each station** under Settings to request it automatically on completion. The game delivers the score and local feedback first. When services are unavailable, it falls back to local patient and tutor responses. The microphone captures up to 20 seconds per clip. The transcription appears as a draft for editing before sending. The app does not keep raw audio in its save data.
+OpenRouter matches questions to authored responses and can select which scored skill to highlight in the debrief. The case defines the patient's facts, consent responses, exam observations, and scoring. The tutor uses station references and authored material. By default you request an AI debrief from the results sheet. Turn on **Review with AI after each station** under Settings to request it automatically on completion. The game delivers the score and local feedback first. When services are unavailable, patient and tutor responses use local scripts. Failed transcription leaves the text entry and suggested phrases available. The microphone captures up to 20 seconds per clip. The transcription appears as a draft for editing before sending. The app does not keep raw audio in its save data.
 
 Test configured services with a dedicated account and synthetic input. Sign in, ask a mixed Indonesian/English question, record a short test utterance, and confirm that the reply stays in character. Start an attempt and reload. Try a second allowed browser with the same account to verify cloud saves. Test an unauthorized account to confirm that billed services remain locked. The source package does not contain live credentials.
 
@@ -75,10 +85,10 @@ Test configured services with a dedicated account and synthetic input. Sign in, 
 
 ## Maintain cases
 
-Clinical station definitions live in `src/cases.js`, `src/extra-cases.js`, and the cranial station data under `src/`. Encounter variations live in `src/variants.js`. The assessment rules are in `src/assessment.js`, procedure activities in `src/procedures.js`, and coach material in `src/coaching.js`. Keep case, action, and intent IDs stable so older attempts remain readable. Add new fictional patient facts as approved replies in each supported language. Keep exam results in the authored action data so the dialogue model cannot change what the player observes. Use the station's references when revising its practice checklist.
+Clinical station definitions live in `src/cases.js`, `src/neuro-cases.js`, `src/obgyn-cases.js`, `src/extra-cases.js`, and the cranial station data under `src/`. Encounter variations live in `src/variants.js`. The assessment rules are in `src/assessment.js`, procedure activities in `src/procedures.js`, and coach material in `src/coaching.js`. Keep case, action, and intent IDs stable so older attempts remain readable. Add new fictional patient facts as approved replies in each supported language. Keep exam results in the authored action data so the dialogue model cannot change what the player observes. Use the station's references when revising its practice checklist.
 
-## Release scope
+## Verification
 
-The timed stations cover motor and reflex examination and cranial nerve examination. Implant, IUD and APN cover simulation workflow, communication and decisions in a skills lab. The linked references inform the content. Faculty-specific steps, examiner scoring and hands-on technique require the campus rubric and supervised practice. See [ART.md](ART.md) for artwork and interactive UI sources.
+Run `npm test` to check case rotations, bilingual paths, legacy save compatibility, prerequisite-based scoring, interactive workbenches, lab logic, circuit clocks, flash-drill scoring, and API fallback. Run `npm run build` to produce the deployable `dist/`. Vite places Three.js and the lab scenes in lazy chunks.
 
-Run `npm test` for scoring, case rotation, workbench decisions, patient and tutor routing, request permissions, microphone handling, and the Gemini request contract. Hosted Supabase, Gemini and OpenRouter checks require credentials and are separate from tests with synthetic requests.
+This is a teaching simulator. Use local policy, manufacturer instructions, and supervised clinical assessment for real examinations. The [curriculum source map](geekymedics/curriculum.md) shows where all 23 transcripts inform the stations and labs. [ART.md](ART.md) documents the artwork and model assets.
