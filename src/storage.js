@@ -126,19 +126,10 @@ export async function putCloudAttempt(attempt, expectedUserId) {
   return normalizeAttempt(data) ?? payload
 }
 
-export async function signIn(email) {
-  const { error } = await client().auth.signInWithOtp({
+export async function signIn(email, password) {
+  const { error } = await client().auth.signInWithPassword({
     email: email.trim(),
-    options: { shouldCreateUser: false },
-  })
-  if (error) throw error
-}
-
-export async function verifyCode(email, code) {
-  const { error } = await client().auth.verifyOtp({
-    email: email.trim(),
-    token: code.trim(),
-    type: 'email',
+    password,
   })
   if (error) throw error
 }

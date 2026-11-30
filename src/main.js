@@ -18,7 +18,7 @@ import { createVoiceRecorder, canRecordVoice, maxRecordingMs } from './voice.js'
 import { setSound, playCue, animateLine, animateScene, setReducedMotion } from './effects.js';
 import {
   loadLocal, saveLocal, mergeAttempts, isCloudConfigured, setupCloud,
-  getCloudAttempts, putCloudAttempt, signIn, verifyCode, signOut, getAccessToken,
+  getCloudAttempts, putCloudAttempt, signIn, signOut, getAccessToken,
 } from './storage.js';
 
 const app = document.querySelector('#app');
@@ -65,7 +65,7 @@ let localOK = true;
 let cloudStatus = '';
 let syncing = false;
 let cloudFetching = false;
-let email = '';
+let authEmail = '';
 let authText = '';
 const queue = new Map();
 const labels = () => ui[prefs.language] || ui.id;
@@ -589,11 +589,13 @@ function refreshAccount() {
   showDialog(L('Akun Ruang Periksa','Ruang Periksa account'),user
     ? `<p>${escape(user.email || '')}</p><p>${L('Mode tamu dan riwayat akun disimpan terpisah.','Guest and account attempts stay separate.')}</p>${btn(L('Keluar','Sign out'),'signout',null,'class="paper-control"')}`
     : `<form id="auth">
-       <label for="auth-field">${email ? L('Kode email','Email code') : 'Email'}</label>
-       <input id="auth-field" name="value" ${email ? 'autocomplete="one-time-code" inputmode="numeric"' : 'type="email" autocomplete="email"'} required>
+       <label for="auth-email">Email</label>
+       <input id="auth-email" name="email" type="email" autocomplete="email" value="${escape(authEmail)}" required>
+       <label for="auth-password">${L('Kata sandi','Password')}</label>
+       <input id="auth-password" name="password" type="password" autocomplete="current-password" required>
        <p role="status">${escape(authText)}</p>
-       <div class="dialog-actions">${email ? btn(L('Ganti email','Change email'),'change-email',null,'type="button" class="paper-control"') : ''}
-       <button class="gold">${email ? L('Verifikasi','Verify') : L('Kirim kode','Send code')}</button></div></form>`);
+       <div class="dialog-actions">
+       <button class="gold">${L('Masuk','Sign in')}</button></div></form>`);
 }
 function settings() {
   showDialog(labels().settings,renderSettings(viewUI,{prefs,models,user,isCloudConfigured}),'settings-dialog');
@@ -1043,7 +1045,6 @@ document.addEventListener('click',async event => {
   if (act === 'tutor') tutorDialog();
   if (act === 'coach-topic') void tutorTurn(button.textContent.trim(),id);
   if (act === 'coach-example') void tutorTurn(button.textContent.trim(),id,'example');
-  if (act === 'change-email') {email=''; authText=''; refreshAccount();}
   if (act === 'signout') {
     try {await signOut(); closeDialog();}
     catch {showDialog(L('Belum bisa keluar','Could not sign out'),`<p>${L('Periksa koneksi lalu coba lagi.','Please check your connection and retry.')}</p>`);}
@@ -1108,16 +1109,17 @@ document.addEventListener('submit',async event => {
   }
   if (event.target.id === 'auth') {
     event.preventDefault();
-    const value=event.target.elements.value.value.trim();
+    const emailValue=event.target.elements.email.value.trim();
+    const password=event.target.elements.password.value;
     const submit=event.target.querySelector('button.gold');
     if (submit.disabled) return;
     submit.disabled=true;
+    authEmail=emailValue;
     try {
-      if (email) {await verifyCode(email,value); email=''; authText=''; closeDialog(); return;}
-      await signIn(value);
-      email=value; authText=L('Periksa kotak masuk Anda.','Check your inbox for the code.');
+      await signIn(emailValue,password);
+      authEmail=''; authText=''; closeDialog(); return;
     } catch {
-      authText=L('Belum berhasil. Periksa email atau kode dan coba lagi.','Check the email address or code and try again.');
+      authText=L('Belum berhasil. Periksa email atau kata sandi dan coba lagi.','Check your email or password and try again.');
     }
     if (submit.isConnected) refreshAccount();
   }
