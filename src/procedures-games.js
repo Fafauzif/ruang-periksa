@@ -175,15 +175,18 @@ function trocar(game, input) {
 }
 
 function palpate(game, input) {
-  const ends = game.ends ?? [];
+  const ends = [...new Set([...(game.ends ?? []), ...(input.ends ?? []).filter(end => ['near', 'far'].includes(end))])];
   if (input.command === 'verify') {
-    return ['near', 'far'].every(end => ends.includes(end)) ? complete(game, true,
+    return ['near', 'far'].every(end => ends.includes(end)) ? complete({...game,ends}, true,
       text('Kedua ujung batang implan teraba pada manekin.', 'Both ends of the implant are palpable on the trainer.'))
       : outcome(game, text('Raba kedua ujung sebelum mencatat hasil.', 'Feel both ends before recording the result.'));
   }
   const marked = input.ends ?? [input.command?.slice(8)];
-  return outcome({ ...game, ends: [...new Set([...ends, ...marked.filter(end => ['near', 'far'].includes(end))])] },
-    text('Teruskan palpasi ke ujung batang yang lain.', 'Continue palpating to the other end of the rod.'));
+  const next = [...new Set([...ends,...marked.filter(end => ['near','far'].includes(end))])];
+  const feedback = next.length === 2
+    ? text('Kedua ujung sudah teraba. Konfirmasi temuan Anda.', 'You have felt both ends. Confirm your finding.')
+    : text('Teruskan palpasi ke ujung batang yang lain.', 'Continue palpating to the other end of the rod.');
+  return outcome({...game,ends:next},feedback);
 }
 
 function soundUterus(game, input) {
@@ -269,6 +272,11 @@ function newborn(game, input) {
   if (input.command === 'replace-towel') return areas.length === newbornZones.length
     ? outcome({ ...game, freshTowel: true }, text('Kain basah sudah diganti.', 'The wet towel has been replaced.'))
     : outcome(game, text('Keringkan seluruh area model terlebih dahulu.', 'Dry all areas of the trainer first.'));
+  if (input.command === 'breath-count' && !game.breathing) {
+    const breathCount = Math.min(3, (game.breathCount ?? 0) + 1);
+    if (breathCount < 3) return outcome({...game,breathCount}, text('Amati satu gerak dada lagi.', 'Watch for another chest rise.'));
+    return newborn({...game,breathCount}, {command:'breathing'});
+  }
   if (input.command === 'breathing') return outcome({ ...game, breathing: true },
     text('Bayi pada skenario ini menangis dan bernapas spontan. Bila apnea atau megap-megap, segera minta bantuan dan ikuti alur resusitasi neonatal.',
       'This baby cries and breathes spontaneously. For apnoea or gasping, call for help immediately and follow the neonatal resuscitation pathway.'));

@@ -154,6 +154,23 @@ export function assessAttempt(station, attempt) {
   };
 }
 
+export function recordConversationActions(station, attempt, topicIds, describe = () => ({})) {
+  const rows = station.groups.flatMap(group => group.actions).filter(row =>
+    (topicIds.includes(row.intent) || row.dialogueIntents?.some(topic => topicIds.includes(topic)))
+    && (attempt.mode !== 'drill' || attempt.target?.includes(row.id)));
+  if (!rows.length) return attempt;
+
+  const criteria = assessAttempt(station, attempt).groups.flatMap(group => group.rows);
+  const credited = new Set(criteria.flatMap(row => row.credited));
+  let updated = attempt;
+  for (const row of rows) {
+    if (credited.has(row.id) || !actionRequirements(station, row).every(id => credited.has(id))) continue;
+    updated = {...updated, ...recordStationAction(updated, row, describe(row))};
+    credited.add(row.id);
+  }
+  return updated;
+}
+
 export function retryTarget(result, id) {
   const row = id && result.groups.flatMap(group => group.rows).find(row => row.id === id || row.actionIds.includes(id));
   const target = new Set();

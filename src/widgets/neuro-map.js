@@ -147,6 +147,9 @@ function render(context) {
     ([id, idText, enText]) => control('mode-' + id, phrase(context, idText, enText), { selected: mode === id }),
   ));
   const activePower = state.power;
+  const lastReflex = mode === 'reflex' && data.reflex.find(([id]) => id === state.lastPoint);
+  const reflexPosition = lastReflex?.[3];
+  const kick = [0, .45, 1, 1.55, 1.75][state.reflexStrength] ?? .65;
   const markers = [];
   const legend = [];
   for (const [index, entry] of available.entries()) {
@@ -174,8 +177,11 @@ function render(context) {
     phrase(context, 'Pilih sisi pasien. Gunakan peta untuk menemukan titik pemeriksaan, lalu pilih titik atau seret alat ke sasaran.', 'Choose the patient’s side. Use the map to locate landmarks, then select a site or drag the instrument to its target.'),
     `${limbTabs}${sideControls(context, side)}${modeTabs}
     ${mode === 'sensory' ? choiceBar(context, phrase(context, 'Modalitas sensorik', 'Sensory modality'), modalityLabel(modalities)) : ''}
-    <div class="exam-map-layout"><figure class="exam-map exam-limb ${side === 'left' ? 'exam-patient-left' : ''} ${state.lastPoint && mode === 'reflex' ? 'exam-react' : ''}">
-    ${limbIllustration(lower)}${markers.join('')}<figcaption>${sideLabel(context, side)}</figcaption>
+    <div class="exam-map-layout"><figure class="exam-map exam-limb ${side === 'left' ? 'exam-patient-left' : ''} ${reflexPosition && kick ? 'exam-reflex-kick' : ''}" style="--reflex-kick:${(lower ? 9 : 6) * kick * (side === 'left' ? -1 : 1)}deg">
+    ${limbIllustration(lower)}${markers.join('')}
+    ${reflexPosition && state.lastPoint !== 'plantar' ? `<img class="exam-hammer-swing" src="/art/equipment-tendon-hammer.webp" alt=""
+      style="--point-x:${side === 'left' ? 100 - reflexPosition[0] : reflexPosition[0]}%;--point-y:${reflexPosition[1]}%">` : ''}
+    <figcaption>${sideLabel(context, side)}</figcaption>
     </figure><div class="exam-actions">
     ${activePower ? `<div class="exam-grader"><h4>${esc(rowLabel(context, activePower))}</h4>
       <p>${phrase(context, 'Pilih nilai MRC berdasarkan usaha pasien.', 'Grade the observed movement using the MRC scale.')}</p>
@@ -229,7 +235,7 @@ function apply(context, { id, source }) {
     const message = typeof reflex === 'number' && point !== 'plantar' && !observation.includes(reflex + '+')
       ? phrase(context, 'Respons refleks: ', 'Reflex response: ') + reflex + '+.'
       : observation;
-    return tryAction(context, action, next, id, message);
+    return tryAction(context, action, { ...next, reflexStrength: typeof reflex === 'number' ? reflex : 1 }, id, message);
   }
   if (isFocussed) return tryAction(context, action, next, id);
   if (source && source !== modality || !data.sensory.some(([site]) => point === site)) return null;

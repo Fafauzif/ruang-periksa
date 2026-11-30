@@ -1,23 +1,27 @@
 export const models = [
   {
-    id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash 1017', label: 'Pilihan awal',
-    labelEn: 'Default', description: 'Model utama untuk percakapan. Tarif acuan $0,15–0,30 masukan dan $0,60–1,20 keluaran per juta token.',
-    descriptionEn: 'Default for conversation. Reference price $0.15–0.30 input and $0.60–1.20 output per million tokens.',
+    id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash 1017',
+    label: 'Cepat dan seimbang', labelEn: 'Fast and balanced',
+    description: 'Pilihan awal untuk menjawab pertanyaan sehari-hari dalam stasiun.',
+    descriptionEn: 'The default for everyday questions during a station.',
   },
   {
-    id: 'qwen/qwen3.5-flash-02-23', name: 'Qwen 3.5 Flash', label: 'Hemat',
-    labelEn: 'Economy', description: 'Pilihan hemat. Tarif acuan $0,065 masukan dan $0,26 keluaran per juta token.',
-    descriptionEn: 'Budget option. Reference price $0.065 input and $0.26 output per million tokens.',
+    id: 'qwen/qwen3.5-flash-02-23', name: 'Qwen 3.5 Flash',
+    label: 'Ringan dan efisien', labelEn: 'Lightweight and efficient',
+    description: 'Cocok untuk pertanyaan singkat dan langsung.',
+    descriptionEn: 'Suited to short, direct questions.',
   },
   {
-    id: 'google/gemini-3.1-flash-lite', name: 'Gemini 3.1 Flash Lite', label: 'Ringan',
-    labelEn: 'Lightweight', description: 'Alternatif ringan dari Google. Tarif acuan $0,25 masukan dan $1,50 keluaran per juta token.',
-    descriptionEn: 'Lightweight Google alternative. Reference price $0.25 input and $1.50 output per million tokens.',
+    id: 'google/gemini-3.1-flash-lite', name: 'Gemini 3.1 Flash Lite',
+    label: 'Ringan', labelEn: 'Lightweight',
+    description: 'Pilihan untuk percakapan singkat atau pertanyaan lanjutan.',
+    descriptionEn: 'An option for brief exchanges and follow-up questions.',
   },
   {
-    id: 'anthropic/claude-sonnet-4.6', name: 'Claude Sonnet 4.6', label: 'Premium',
-    labelEn: 'Premium', description: 'Alternatif untuk pertanyaan rumit. Tarif acuan $3 masukan dan $15 keluaran per juta token.',
-    descriptionEn: 'Alternative for difficult phrasing. Reference price $3 input and $15 output per million tokens.',
+    id: 'anthropic/claude-sonnet-4.6', name: 'Claude Sonnet 4.6',
+    label: 'Pertanyaan kompleks', labelEn: 'Complex questions',
+    description: 'Cocok saat kalimat memuat beberapa pertanyaan atau perubahan konteks.',
+    descriptionEn: 'Suited to turns with several questions or a change of context.',
   },
 ];
 
@@ -71,7 +75,7 @@ export const topicDescriptions = {
 };
 
 const patterns = [
-  ['consent', /\b(?:bersedia|setuju|izin|permission|consent|boleh.{0,35}(?:periksa|memeriksa|cek|menilai|sentuh)|(?:may i|can i|would you let me).{0,28}(?:examine|check|test|touch|assess))\b/u],
+  ['consent', /\b(?:bersedia|setuju|izin|permission|consent|boleh.{0,35}(?:periksa|memeriksa|cek|menilai|sentuh|lanjut(?:kan)?)|(?:may i|can i|would you let me).{0,28}(?:examine|check|test|touch|assess|proceed|continue)|would you like to (?:proceed|continue))\b/u],
   ['onset', /\b(?:kapan|mulai kapan|sejak|berapa lama|sudah lama|when|how long|start(?:ed)?)\b/u],
   ['identity', /\b(?:nama|umur|usia|tanggal lahir|tahun lahir|your name|name|age|old|date of birth|dob)\b/u],
   ['occupation', /\b(?:pekerjaan|bekerja|kerja|kerjanya|occupation|job|your work|do for work|do for a living)\b/u],
@@ -81,7 +85,7 @@ const patterns = [
   ['bleeding_safety', /\b(?:perdarahan (?:banyak|berat|berkepanjangan)|haid berkepanjangan|heavy or prolonged bleeding|heavy bleeding|prolonged bleeding|(?:flek|haid|bleeding).{0,32}(?:hubungi|kontak|kembali|contact|call|return))\b/u],
   ['bleeding_counsel', /\b(?:pola haid|perubahan haid|perubahan perdarahan|perdarahan|flek|spotting|periods? (?:might |can |may )?change|period changes|changes? to (?:my |your )?periods?|bleeding patterns?|irregular bleeding|bleeding)\b/u],
   ['explanation', /\b(?:saya (?:akan|ingin|bisa).{0,22}(?:jelaskan|terangkan|bahas)|let me explain|i (?:will| ll| can| d like to) explain|i can tell you about)\b/u],
-  ['history', /\b(?:riwayat|medical history|family history|pernah.{0,20}(?:kejadian|sakit|stroke|serupa)|darah tinggi|diabetes|hypertension|hospitali[sz]ed|kehamilan sebelumnya)\b/u],
+  ['history', /\b(?:riwayat|medical history|family history|pernah.{0,24}(?:kejadian|sakit|stroke|serupa|pakai(?: kb| kontrasepsi)|memakai (?:kb|kontrasepsi|iud|akdr))|previous contraception|contraception.{0,16}before|birth control.{0,16}before|darah tinggi|diabetes|hypertension|hospitali[sz]ed|kehamilan sebelumnya)\b/u],
   ['vision', /\b(?:penglihatan|kacamata|mata|buram|ganda|do(?:u)?ble vision|eyes?|eyesight|vision|glasses)\b/u],
   ['hearing', /\b(?:pendengaran|telinga|dengar|berdenging|hearing|tinnitus|ear|dizzy|pusing|berputar)\b/u],
   ['smell', /\b(?:cium|penciuman|bau|pengecapan|rasa makanan|smell|taste)\b/u],
@@ -245,11 +249,27 @@ const historyTopics = ['onset', 'gestation', 'pain', 'vision', 'upper_abdominal_
 const counselTopics = ['privacy', 'pain_plan', 'companion', 'explanation', 'chaperone', 'alternatives', 'consent',
   'bleeding_counsel', 'bleeding_safety'];
 
+const neutralHistory = {
+  onset: ['Sejak kapan keluhan ini mulai terasa?', 'When did this first start?'],
+  history: ['Boleh ceritakan riwayat kesehatan Anda?', 'Could you tell me about your medical history?'],
+  pain: ['Apakah ada bagian yang nyeri?', 'Does anything hurt?'],
+  function: ['Apa yang berubah dalam kegiatan sehari-hari?', 'What has changed in your day-to-day activities?'],
+  concerns: ['Apa yang paling Anda khawatirkan?', 'What concerns you most?'],
+};
+
+function timedSuggestions(caseData) {
+  const topics = new Set(allowedIntents(caseData));
+  const general = Object.entries(neutralHistory).flatMap(([intent, [id, en]]) => topics.has(intent) ? [{intent, id, en}] : []);
+  const authored = (caseData?.suggestions ?? []).filter(item => !item.coach && !Object.hasOwn(neutralHistory,item.intent));
+  return [...authored,...general];
+}
+
 export function nextSuggestions(caseData, attempt = {}, { guided = true } = {}) {
   const { lastIntent, lastSpeech, askedIntents = [], done, explainedInDialogue } = attempt;
   const used = new Set(Array.isArray(askedIntents) ? askedIntents : []);
   if (lastIntent) used.add(lastIntent);
-  const candidates = (caseData?.suggestions ?? []).filter(item => !used.has(item.intent) && (guided || !item.coach));
+  const available = guided ? caseData?.suggestions ?? [] : timedSuggestions(caseData);
+  const candidates = available.filter(item => !used.has(item.intent));
   if (!candidates.length) return [];
 
   const speech = normalize(lastSpeech?.text ?? (typeof lastSpeech === 'string' ? lastSpeech : ''));
@@ -274,6 +294,7 @@ export function nextSuggestions(caseData, attempt = {}, { guided = true } = {}) 
     priority = [...historyTopics, ...counselTopics];
   }
 
+  if (!guided) priority = [...openingTopics, ...Object.keys(neutralHistory), 'explanation', 'consent'];
   const rank = new Map();
   priority.forEach(intent => { if (!rank.has(intent)) rank.set(intent, rank.size); });
   const ordered = candidates.sort((a, b) => (rank.get(a.intent) ?? rank.size) - (rank.get(b.intent) ?? rank.size));

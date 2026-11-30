@@ -1,5 +1,5 @@
 import { adjacentStructures, choiceOptions, cutawayStructures, labelQuiz, structures, structureGroups } from './content.js';
-import { sideStructures, uterusPlate } from './plates.js';
+import { uterusPlate } from './plates.js';
 
 const anatomy = [...structures, ...adjacentStructures, ...cutawayStructures];
 const posterior = new Set(['douglas', 'uterosacral', 'rectum']);
@@ -24,7 +24,9 @@ export function setupUterus({L, session, plate, orbit, getScene, initialMode}) {
     <div data-explore-quiz hidden>
       <label class="lab-label" for="uterus-quiz-mode">${L('Jenis soal','Question type')}</label>
       <select id="uterus-quiz-mode"><option value="label">${L('Kenali label','Identify the highlighted structure')}</option><option value="locate">${L('Temukan struktur','Locate a structure')}</option></select>
-      <div data-quiz-prompt class="lab-note" aria-live="polite"></div><div data-quiz-options class="lab-quiz-options"></div>
+      <div data-quiz-prompt class="lab-note" aria-live="polite"></div>
+      <p class="lab-format-note" data-quiz-view-note role="status" hidden></p>
+      <div data-quiz-options class="lab-quiz-options"></div>
       <p data-quiz-feedback class="lab-feedback" role="status"></p>
       ${button('quiz-next', L('Soal berikutnya','Next question'), 'hidden')}${button('quiz-reset', L('Ulangi kuis','Restart quiz'), 'hidden')}
     </div>`;
@@ -32,6 +34,7 @@ export function setupUterus({L, session, plate, orbit, getScene, initialMode}) {
   const groupControl = q('#lab-structure-group');
   const cutControl = q('[data-lab-cutaway]');
   const quizOptions = q('[data-quiz-options]');
+  const viewNote = q('[data-quiz-view-note]');
   const feedback = q('[data-quiz-feedback]');
   const visualId = () => state.mode === 'quiz' ? quizCards[state.card] : state.structureId;
   const cutaway = id => byId(id)?.family === 'cutaway';
@@ -65,6 +68,7 @@ export function setupUterus({L, session, plate, orbit, getScene, initialMode}) {
     const scene = getScene();
     const cut = state.mode === 'quiz' ? cutaway(id) : state.cut;
     const highlight = state.mode === 'quiz' && state.quiz === 'locate' && !state.answer ? null : id;
+    if (!scene && currentScene && state.mode === 'quiz') state.view = positionFor(id);
     const plateView = cut ? 'cutaway' : state.view === 'front' ? 'front' : 'side';
     if (!scene) {
       if (renderedPlate !== plateView) {
@@ -77,10 +81,10 @@ export function setupUterus({L, session, plate, orbit, getScene, initialMode}) {
     currentScene = scene;
     scene?.update({structureId: highlight, cutaway: cut, contextId: id, mode: state.mode === 'quiz' ? state.quiz : 'explore'});
     orbit.querySelectorAll('button').forEach(control => {
-      const isBack = control.dataset.labAction === 'view:back';
-      control.hidden = isBack && !scene;
-      const view = !scene && state.view === 'back' ? 'side' : state.view;
-      control.setAttribute('aria-pressed', String(control.dataset.labAction === `view:${view}`));
+      const name = control.dataset.labAction.split(':')[1];
+      control.hidden = !scene && (name === 'back' || (cut && name === 'front'));
+      const selected = scene ? state.view : plateView === 'front' ? 'front' : 'side';
+      control.setAttribute('aria-pressed', String(name === selected));
     });
     q('[data-explore-panel]').hidden = state.mode !== 'explore';
     q('[data-explore-quiz]').hidden = state.mode !== 'quiz';
@@ -94,7 +98,14 @@ export function setupUterus({L, session, plate, orbit, getScene, initialMode}) {
     const selected = byId(state.structureId);
     q('[data-structure-note] strong').textContent = label(selected);
     q('[data-structure-note] p').textContent = note(selected);
-    if (state.mode === 'quiz') updateQuiz();
+    if (state.mode === 'quiz') {
+      const shown = !scene && [...plate.querySelectorAll('[data-structure]')].some(shape => shape.dataset.structure === highlight);
+      viewNote.hidden = Boolean(scene || !highlight || shown);
+      viewNote.textContent = viewNote.hidden ? '' : plateView === 'front'
+        ? L('Lihat tampak samping untuk menemukan penanda soal.', 'Switch to the side view to see the quiz highlight.')
+        : L('Lihat tampak depan untuk menemukan penanda soal.', 'Switch to the anterior view to see the quiz highlight.');
+      updateQuiz();
+    }
   }
   function view(name) {
     state.view = name;
@@ -144,11 +155,8 @@ export function setupUterus({L, session, plate, orbit, getScene, initialMode}) {
     if (type === 'mode') {
       state.mode = id;
       view(positionFor(visualId()));
-    } else if (type === 'view') {
-      // Keep a visible highlight when an adnexal structure lies outside the 2D plane.
-      if (!getScene() && state.mode === 'quiz' && id !== 'front' && !sideStructures.has(visualId()) && !cutaway(visualId())) return;
-      view(id);
-    } else if (type === 'pick') pick(id);
+    } else if (type === 'view') view(id);
+    else if (type === 'pick') pick(id);
     else if (type === 'answer') answer(id);
     else if (type === 'quiz-next' || type === 'quiz-reset') {
       if (type === 'quiz-reset') resetQuiz();

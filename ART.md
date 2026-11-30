@@ -1,6 +1,6 @@
 # Art and interaction
 
-Ruang Periksa uses a warm teaching-hospital setting. Teal marks persistent navigation. Warm brass marks the main action. Paper surfaces hold text, questions and the debrief. The room and actor remain visible as the exam tray opens.
+Espresso frames the Ruang Periksa teaching hospital. Slate identifies selected controls, brass highlights the primary action, and linen carries the patient dialogue and clinical notes. The room and patient remain visible as the exam tray opens.
 
 | Asset family | Use | Origin and preparation |
 | --- | --- | --- |
@@ -54,3 +54,15 @@ Kak Bidan is an original fictional midwife for Ruang Periksa. Her teal embroider
 | `proc-tool-{warm-towel,suction-bulb,cord-clamp,baby-blanket,maternal-kit,newborn-kit}.webp` | Transparent props for equipment sorting and newborn care. |
 
 The sprites use a common 320 × 320 canvas. The stage images fill a 960 × 600 SVG coordinate space. The application draws measurement labels, targets and instrument guides over the painted trainers. Reference materials for those landmarks and activities include [Nexplanon prescribing information](https://www.dailymed.nlm.nih.gov/dailymed/fda/fdaDrugXsl.cfm?setid=487f8a62-e142-457c-97cc-2e398fde7594&type=display), [Paragard prescribing information](https://dailymed.nlm.nih.gov/dailymed/downloadpdffile.cfm?setId=3c420b53-c95e-46af-aebd-73741be58391), and [WHO Essential Newborn Care](https://www.who.int/teams/maternal-newborn-child-adolescent-health-and-ageing/newborn-health/essential-newborn-care).
+
+## Version 4.3 hands-on workbench
+
+The Espresso & Linen palette updates the procedure controls and shifts the large painted wall behind the Nurses' Desk title toward warm espresso. A separate grade mutes the cool drapes in the procedure boards. The original painted desk objects and clinical alignment guides use the same coordinates.
+
+| GPT Image assets in `public/art/` | Use |
+| --- | --- |
+| `proc-tool-hand-palpate.webp` | Transparent two-finger examination glove on a 320 × 320 canvas for palpation gestures. |
+| `proc-tool-maternal-trainer.webp`, `proc-tool-newborn-wrap.webp` | Transparent draped maternal trainer and newborn teaching mannequin on 400 × 400 canvases for the warmth and transfer activities. |
+| `proc-tool-skin-contact.webp` | Prone newborn teaching mannequin with its head turned and a blanket over its back for the final placement state. |
+
+The placement pose follows the illustrated positioning in the [WHO Early Essential Newborn Care pocket guide](https://iris.who.int/bitstream/handle/10665/361145/9789290619659-eng.pdf?sequence=1).

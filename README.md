@@ -1,12 +1,12 @@
-# Ruang Periksa v4.2
+# Ruang Periksa v4.3
 
 Ruang Periksa is a bilingual OSCE simulator set in an Indonesian teaching hospital. Use the painted folder to choose a station. The desk objects also open your journal, timed circuits, flash-drills, and anatomy labs. On a phone, use the desk index. Bahasa Indonesia and English cover case briefings, patient dialogue, interactions, and feedback.
 
 ## Update an existing copy
 
-Extract `ruang-periksa-v4.2.zip` into the existing repository root and replace matching files. `package.json`, `index.html`, `api/`, and `src/` should sit at the same level as before. Run `npm ci`, `npm test`, then `npm run build` before deploying.
+Extract `ruang-periksa-v4.3.zip` into the existing repository root and replace matching files. `package.json`, `index.html`, `api/`, and `src/` should sit at the same level as before. Run `npm ci`, `npm test`, then `npm run build` before deploying.
 
-Version 4.2 uses the same attempt keys and Supabase schema as earlier versions. Keep the Vercel domain and Supabase project to continue using those saves. A project that has deployed both included SQL migrations needs no new migration.
+Version 4.3 uses the same attempt keys and Supabase schema as earlier versions. Keep the Vercel domain and Supabase project to continue using those saves. A project that has deployed both included SQL migrations needs no new migration.
 
 ## Stations
 
@@ -21,16 +21,16 @@ The 11 new examination stations each have at least two fictional patient charts.
 ## Practice and review
 
 - **Practice** is untimed, with coaching, a checklist, and a record of findings. **OSCE simulation** runs for seven minutes and **Competition simulation** for 14 minutes. Competition also accepts a written findings report. Implant, IUD and APN use the simulator's untimed procedure bench.
-- **Exam workbenches** link body maps and instrument controls to the station rubric. Select a tool and target by tap or keyboard. For touch dragging, hold the tool briefly before moving towards the destination. The clinical tray provides the station's actions and the dossier keeps observations and dialogue.
-- **OSCE circuit** links three or five timed stations in a neurology, obstetrics and gynaecology, or mixed circuit. Each station has a one-minute door brief and a seven-minute exam. Turn on sound under Settings to hear the bell. Reopening a circuit uses the original clock and attempt records. The final report scores communication, examination technique, findings, and closure and safety. You can abandon a circuit during its door brief, examination, or station break. Submitted station results remain in the journal.
-- **Flash-drills** offer 46 bilingual cards across five two-minute decks, from cranial nerve signs to pregnancy red flags. The cited rationale appears after each answer and in the missed-card review. **Readiness** uses completed attempts to show track mastery and brings missed criteria and cards back on a spaced schedule.
+- **Exam workbenches** link body maps and instrument controls to the station rubric. Drag a tool from its handle or select the tool and target by tap or keyboard. The clinical tray provides station actions. The dossier keeps observations and dialogue.
+- **OSCE circuit** links three or five timed stations in a neurology, obstetrics and gynaecology, or mixed circuit. Each station has a one-minute door brief and a seven-minute exam. Closing the door brief pauses its clock until you reopen the circuit. Turn on sound under Settings to hear the bell. The final report scores communication, examination technique, findings, and closure and safety. You can abandon a circuit during its door brief, examination, or station break. Submitted station results remain in the journal.
+- **Flash drills** offer 46 bilingual cards across five two-minute decks, from cranial nerve signs to pregnancy red flags. Going back to the deck list pauses the clock. The cited rationale appears after each answer and in the missed-card review. **Readiness** uses completed attempts to show track mastery and brings missed criteria and cards back on a spaced schedule.
 - **Clinical labs** include fetal orientation and cardinal movements of labour, plus uterine, adnexal, ligament and arterial anatomy. The atlas meshes, texture maps, and Three.js code load on demand. Each lab has an interactive 2D fallback for unsupported WebGL, failed model loads, or reduced-motion preferences.
 
 The journal keeps each station's score, mode and whether a timed checklist was opened. Use **Needs practice** to retry a criterion. Circuit progress and flash-drill results stay in browser storage for the current account or guest session. Signed-in station attempt records can sync through Supabase.
 
 ## Guided procedure bench
 
-Open **Meja alat / Procedure bench** in Implant, IUD, or APN. Complete the clinical preparation, then follow Kak Bidan through the tabletop stages. Use a mouse or finger on the active training mat, or use the labelled keyboard controls beneath it. Outside the mat, the workspace scrolls normally. In sorting trays, select an item and its destination or briefly hold the item and drag it.
+Open **Meja alat / Procedure bench** in Implant, IUD, or APN. Counseling in patient chat counts toward the corresponding preparation steps. Follow Kak Bidan through the tabletop stages using a mouse or finger on the training mat, or use the labelled keyboard controls beneath it. Outside the mat, the workspace scrolls normally. In a sorting tray, drag from a tool handle or select the item and its destination.
 
 Your rubric still records the original clinical actions. Tabletop progress and precision grades are saved with the attempt. A retry resets the relevant move and leaves completed work in place. When Ibu Nisa asks to pause, the inserter stays at its current position until you stop, check her comfort, and receive fresh consent. The practice scorecard shows one to three stars after closure. The elapsed clock tracks practice time, and the result is based on accuracy and retries.
 

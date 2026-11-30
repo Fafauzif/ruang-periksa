@@ -3,7 +3,9 @@ import { esc, phrase } from './base.js';
 import { neuroMap } from './neuro-map.js';
 import { fundoscopy, hearing, vestibular, scopePan } from './eye-ent.js';
 import { bindExamDrag } from '../exam-gestures.js';
-import { abdomen, breast, speculum } from './obgyn-exam.js';
+import { playCue } from '../effects.js';
+import { abdomen, breast, dopplerReading, nearestAuscultationSite, speculum } from './obgyn-exam.js';
+import { abdomenPointer, bindBroomWheel, dragArtwork, paintAbdomenDrag, paintPenlight, resetTactilePreview } from './tactile.js';
 
 const modules = {
   'motor-reflex': [neuroMap],
@@ -104,53 +106,54 @@ export function bindExamWidget(element, station, attempt, language, update, { so
   const controller = new AbortController();
   const listeners = { signal: controller.signal };
   events.set(element, controller);
-  let rotating = false;
   const submit = (id, values = {}, origin) => {
-    if (rotating) return;
     const result = applyWidgetCommand(station, attempt, language, { id, ...values });
     if (!result) return;
     const focus = result.focus === id && origin ? { id, origin } : result.focus;
-    function complete() {
-      rotating=false;
-      if (controller.signal.aborted || !element.isConnected) return;
-      if (sound && result.sound?.bpm) playHeartRate(result.sound.bpm);
-      update({ ...result, focus });
-    }
-    const dial = result.actionId === 'collect-smear' && element.querySelector('[data-w-rotary]');
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('app-reduced');
-    if (dial && !reduce) {
-      rotating=true;
-      const needle=dial.querySelector('.exam-rotary-dial');
-      const progress=dial.querySelector('progress');
-      const start=performance.now();
-      function frame(now) {
-        if (controller.signal.aborted || !element.isConnected) return;
-        const fraction=Math.min(1,(now-start)/900);
-        const turns = fraction*5;
-        needle.style.setProperty('--rotation',`${turns*360}deg`);
-        progress.value=turns;
-        if (fraction < 1) requestAnimationFrame(frame);
-        else complete();
-      }
-      requestAnimationFrame(frame);
-    } else complete();
+    if (sound && result.sound?.bpm) playHeartRate(result.sound.bpm);
+    if (sound && result.sound?.cue) void playCue(result.sound.cue);
+    update({ ...result, focus });
   };
+  const simulation = station.simulation ?? {};
+  bindBroomWheel(element, controller.signal, submit);
   bindExamDrag(element,{
     signal:controller.signal,
     sourceSelector:'[data-w-source],[data-w-pan]',
+    ghost:dragArtwork,
     targetAt(node,source) {
-      const target=node?.closest('[data-w-drop]');
-      if (target && element.contains(target) && target.dataset.wAccept?.split(' ').includes(source.dataset.wSource)) return target;
+      if (source.dataset.wPan) return null;
+      const lightButton = source.dataset.wSource === 'penlight' && node?.closest('[data-w-light]')?.querySelector('[data-w-drop]');
+      const target = lightButton || node?.closest('[data-w-drop]');
+      return target && element.contains(target) ? target : null;
     },
-    drag(source,x,y) {
+    accept(source,target) {
+      return target.dataset.wAccept?.split(' ').includes(source.dataset.wSource);
+    },
+    drag(source,x,y,pointer) {
+      if (source.dataset.wSource === 'penlight') paintPenlight(element, pointer.valid ? pointer.target : null, simulation.rapd);
+      paintAbdomenDrag(element, source, pointer, simulation);
       if (!source.dataset.wPan) return;
       const [px,py]=scopePan(Number(source.dataset.scopeX),Number(source.dataset.scopeY),x/source.clientWidth,y/source.clientHeight);
       source.style.setProperty('--scope-x',`${px}%`);
       source.style.setProperty('--scope-y',`${py}%`);
     },
-    drop(source,target,x,y) {
-      if (target) submit(target.dataset.wDrop, {source:source.dataset.wSource},target.dataset.wOrigin);
+    end(source) {
+      resetTactilePreview(element, source, simulation);
+    },
+    drop(source,target,x,y,pointer) {
+      const tool = source.dataset.wSource;
+      if (target && pointer.valid) {
+        if (sound) void playCue('step-ok');
+        submit(target.dataset.wDrop, {source:tool, origin:source.dataset.wCmd},target.dataset.wOrigin);
+      }
       else if (source.dataset.wPan) submit(source.dataset.wPan,{x:x/source.clientWidth,y:y/source.clientHeight});
+      else if (['doppler','pinard'].includes(tool) && !target) {
+        const point = abdomenPointer(element.querySelector('[data-w-abdomen]'), pointer.x, pointer.y);
+        if (point) {
+          const command = dopplerReading(simulation, ...point) >= 65 ? 'fhr-' + nearestAuscultationSite(...point) : 'fhr-weak';
+          submit(command, { source:tool });
+        }
+      }
     },
   });
   element.addEventListener('click', event => {
@@ -162,7 +165,11 @@ export function bindExamWidget(element, station, attempt, language, update, { so
     const id = node.dataset.wControl;
     if (!id) return;
     const output = element.querySelector(`[data-w-value="${id}"]`);
-    if (output) output.textContent = node.value + (node.dataset.wUnit ?? '');
+    if (output) {
+      const value = node.value + (node.dataset.wUnit ?? '');
+      output.textContent = value;
+      node.setAttribute('aria-valuetext', value);
+    }
   }, listeners);
   element.addEventListener('change', event => {
     const node = event.target;

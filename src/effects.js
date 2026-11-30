@@ -18,6 +18,7 @@ const cues = {
   snip: { frequencies: [1046.5, 1480], duration: 0.065, attack: 0.004, level: 0.021, wave: 'triangle' },
   'gentle-warn': { frequencies: [329.63, 293.66], spacing: 0.05, duration: 0.105, attack: 0.005, level: 0.017, wave: 'triangle' },
   'star-win': { frequencies: [523.25, 659.25, 783.99], spacing: 0.08, duration: 0.31, level: 0.036, wave: 'triangle' },
+  'tuning-fork': { frequencies: [512], duration: 2.15, level: 0.045, attack: 0.006 },
 };
 
 function stopAnimations() {

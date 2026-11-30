@@ -21,6 +21,8 @@ export function normalizeCircuit(value) {
       || ![3, 5].includes(value.steps?.length) || !Number.isInteger(value.index)
       || value.index < 0 || value.index >= value.steps.length || !Number.isFinite(value.since)
       || !Number.isFinite(value.startedAt) || !['reading', 'exam', 'between', 'finished'].includes(value.phase)) return null;
+  if (value.readingPausedAt != null && (value.phase !== 'reading' || !Number.isFinite(value.readingPausedAt)
+      || value.readingPausedAt < value.since || value.readingPausedAt > value.since + readingDuration)) return null;
   if (!value.steps.every((step, i) => step?.stationId === circuitTracks[value.track][i] && typeof step.caseId === 'string'
       && typeof step.attemptId === 'string') || new Set(value.steps.map(step => step.attemptId)).size !== value.steps.length) return null;
   return value;
@@ -28,11 +30,23 @@ export function normalizeCircuit(value) {
 
 export function circuitRemaining(circuit, now = Date.now()) {
   const duration = circuit.phase === 'reading' ? readingDuration : circuit.phase === 'exam' ? stationDuration('exam') : 0;
-  return Math.max(0, circuit.since + duration - now);
+  return Math.max(0, circuit.since + duration - (circuit.readingPausedAt ?? now));
+}
+
+export function pauseCircuitReading(circuit, now = Date.now()) {
+  if (circuit?.phase !== 'reading' || circuit.readingPausedAt != null) return circuit;
+  const readingPausedAt = Math.max(circuit.since, Math.min(now, circuit.since + readingDuration));
+  return {...circuit, readingPausedAt};
+}
+
+export function resumeCircuitReading(circuit, now = Date.now()) {
+  if (circuit?.phase !== 'reading' || circuit.readingPausedAt == null) return circuit;
+  const {readingPausedAt, ...active} = circuit;
+  return {...active, since:now - (readingPausedAt - circuit.since)};
 }
 
 export function enterCircuitStation(circuit, now = Date.now()) {
-  if (circuit.phase !== 'reading') return circuit;
+  if (circuit.phase !== 'reading' || circuit.readingPausedAt != null) return circuit;
   return {...circuit, phase:'exam', since:Math.min(now, circuit.since + readingDuration)};
 }
 

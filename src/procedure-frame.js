@@ -17,13 +17,13 @@ const tools = {
   newborn: ['proc-tool-newborn-kit', 'proc-tool-baby-blanket'],
 };
 
-function art(name, size, className, fallback) {
-  return `<img class="${className}" src="${baseUrl}art/${name}.webp" width="${size}" height="${size}" alt="" draggable="false" loading="eager" decoding="async"${fallback ? ` data-fallback="${baseUrl}art/${fallback}.webp"` : ''}>`;
+function art(name, size, className, fallback, handle = false) {
+  return `<img class="${className}" src="${baseUrl}art/${name}.webp" width="${size}" height="${size}" alt="" draggable="false" loading="eager" decoding="async"${handle ? ' data-drag-tool' : ''}${fallback ? ` data-fallback="${baseUrl}art/${fallback}.webp"` : ''}>`;
 }
 
-export function procedureToolArt(tool) {
+export function procedureToolArt(tool, {handle = false} = {}) {
   const picture = tools[tool];
-  return picture ? art(picture[0], 320, 'wb-tool-art', picture[1]) : '';
+  return picture ? art(picture[0], 320, 'wb-tool-art', picture[1], handle) : '';
 }
 
 function starsMarkup(count, icon) {

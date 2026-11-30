@@ -12,6 +12,25 @@ export const done = (context, action) => context.credited.has(action);
 export const instrument = asset =>
   `<img class="exam-equipment-image" src="/art/equipment-${asset}.webp" alt="" loading="lazy" draggable="false">`;
 
+export const toolArt = {
+  hammer: '/art/equipment-tendon-hammer.webp',
+  vibration: '/art/equipment-tuning-fork.webp',
+  fork: '/art/equipment-tuning-fork.webp',
+  speculum: '/art/equipment-speculum.webp',
+  tape: '/art/equipment-tape.webp',
+  doppler: '/art/equipment-doppler.webp',
+  pinard: '/art/equipment-pinard.webp',
+  smear: '/art/equipment-cytobrush.webp',
+  lvs: '/art/equipment-hvs-swab.webp',
+  hvs: '/art/equipment-hvs-swab.webp',
+  ecs: '/art/equipment-ecs-swab.webp',
+  palpation: '/art/proc-tool-hand-palpate.webp',
+};
+
+const handle = `<span class="exam-drag-handle" data-drag-tool aria-hidden="true"><svg viewBox="0 0 20 20">
+  <path d="M7 5h.1m5.9 0h.1M7 10h.1m5.9 0h.1M7 15h.1m5.9 0h.1" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+</svg></span>`;
+
 export function prepMessage(context, action) {
   if (!recording(context, action)) return '';
   const missing = (context.assessment.prerequisites[action] ?? []).filter(id => !done(context, id));
@@ -44,15 +63,17 @@ export function control(id, label, { selected, visited = false, className = '', 
     ${selected === undefined ? '' : `aria-pressed="${Boolean(selected)}"`}
     ${drop ? `data-w-drop="${esc(drop)}"` : ''}
     ${accept ? `data-w-accept="${esc(accept)}"` : ''}
-    ${source ? `data-w-source="${esc(source)}"` : ''}
+    ${source ? `data-w-source="${esc(source)}"${className.includes('exam-map-button') ? ' data-drag-tool' : ''}` : ''}
     ${position ? `style="--point-x:${position[0]}%;--point-y:${position[1]}%"` : ''}
-    ${ariaLabel ? `aria-label="${esc(ariaLabel)}"` : ''}>${esc(label)}${visited ? '<span aria-hidden="true"> ✓</span>' : ''}</button>`;
+    ${ariaLabel ? `aria-label="${esc(ariaLabel)}"` : ''}>${esc(label)}${source && !className.includes('exam-map-button') ? handle : ''}${visited ? '<span aria-hidden="true"> ✓</span>' : ''}</button>`;
 }
 
 export function graduatedControl(context, id, label, value, min, max, step, unit) {
-  return `<label class="exam-slider"><span>${esc(label)} <output data-w-value="${esc(id)}">${esc(value)}${esc(unit)}</output></span>
-    <input type="range" data-w-control="${esc(id)}" data-w-unit="${esc(unit)}" min="${min}" max="${max}" step="${step}" value="${value}">
-  </label>`;
+  const inputId = 'exam-control-' + esc(id);
+  const renderedValue = esc(value) + esc(unit);
+  return `<div class="exam-slider"><span><label for="${inputId}">${esc(label)}</label> <output for="${inputId}" data-w-value="${esc(id)}">${renderedValue}</output></span>
+    <input id="${inputId}" type="range" aria-valuetext="${renderedValue}" data-w-control="${esc(id)}" data-w-unit="${esc(unit)}" min="${min}" max="${max}" step="${step}" value="${value}">
+  </div>`;
 }
 
 export function panel(context, title, description, contents) {

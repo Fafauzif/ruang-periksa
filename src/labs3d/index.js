@@ -31,7 +31,8 @@ export function mountLab(host, {id, locale = 'id', reduceMotion = false, heading
     <header class="clinical-lab-heading">${heading ? `<h2>${L(...titles[id])}</h2>` : ''}<p>${L(...descriptions[id])}</p></header>
     <div class="clinical-lab-grid"><section class="lab-visual"><div class="lab-stage-heading">
       <span data-lab-mode role="status">${L('Skema 2D','2D diagram')}</span><button type="button" class="lab-action" data-lab-format hidden></button>
-    </div><div class="lab-scene" data-lab-scene hidden></div><div class="lab-plate" data-lab-plate></div>
+    </div><p class="lab-format-note" data-lab-format-note role="status" hidden></p>
+    <div class="lab-scene" data-lab-scene hidden></div><div class="lab-plate" data-lab-plate></div>
     <div class="lab-orbit" data-lab-orbit></div></section><section class="lab-session" data-lab-session></section></div>
     ${references(id, L)}
   </article>`;
@@ -40,6 +41,7 @@ export function mountLab(host, {id, locale = 'id', reduceMotion = false, heading
   const plateHost = query('[data-lab-plate]');
   const format = query('[data-lab-format]');
   const status = query('[data-lab-mode]');
+  const formatNote = query('[data-lab-format-note]');
   let scene = null;
   let useScene = true;
   let disposed = false;
@@ -51,6 +53,11 @@ export function mountLab(host, {id, locale = 'id', reduceMotion = false, heading
     format.hidden = !scene || reduced();
     format.textContent = visible ? L('Tampilkan 2D','Show 2D') : L('Tampilkan 3D','Show 3D');
     status.textContent = visible ? L('Model 3D','3D model') : L('Skema 2D','2D diagram');
+    const fallback = !reduced() && sceneHost.dataset.modelState === 'fallback';
+    formatNote.hidden = !fallback;
+    formatNote.textContent = fallback
+      ? L('Model 3D tidak dapat dimuat. Latihan tetap tersedia pada skema 2D.', 'The 3D model could not load. You can continue on the 2D diagram.')
+      : '';
     scene?.resize();
   }
   const lab = setup({
@@ -69,6 +76,7 @@ export function mountLab(host, {id, locale = 'id', reduceMotion = false, heading
     const loading = new AbortController();
     controller = loading;
     sceneHost.dataset.modelState = 'loading';
+    refreshFormat();
     try {
       const module = id === 'uterus' ? await import('./uterus-scene.js') : await import('./labour-scene.js');
       if (reduced() || disposed || loading.signal.aborted) return;

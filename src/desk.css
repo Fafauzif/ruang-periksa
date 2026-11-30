@@ -19,14 +19,25 @@
 
 .desk-art, .desk-objects { position: absolute; inset: 0; width: 100%; height: 100%; }
 .desk-art { max-inline-size: none; object-fit: cover; user-select: none; }
+/* Warm the large painted wall without shifting the physical desk-object slices. */
 .desk-objects { z-index: 1; }
+.desk-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: url('/art/nurses-station.webp') 0 0 / 100% 100% no-repeat;
+  filter: grayscale(1) sepia(.85) brightness(.82);
+  clip-path: polygon(0 0, 37.9% 0, 37.9% 66%, 0 66%);
+  mask-image: linear-gradient(#000 0 34%, rgb(0 0 0 / .94) 42%, transparent 65%);
+}
 .desk::before {
   content: '';
   position: absolute;
   z-index: 1;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(90deg, rgb(13 31 30 / .31), transparent 48%);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ward-vignette) 42%, transparent), transparent 48%);
 }
 
 .desk-brand {
@@ -43,15 +54,15 @@
   font-variation-settings: 'SOFT' 52, 'WONK' 1;
   line-height: .94;
   letter-spacing: -.045em;
-  text-shadow: 0 3px 22px #112625;
+  text-shadow: 0 3px 22px var(--ward-vignette);
 }
 
 .desk-brand p {
   width: min(34ch, calc(100vw - 44px));
   margin-top: clamp(.65rem, 2.3vh, 1.15rem);
   font-size: clamp(.9rem, 1.25vw, 1.1rem);
-  color: #f9ecd2;
-  text-shadow: 0 2px 9px #132220, 0 1px 3px #132220;
+  color: var(--ink-on-dark);
+  text-shadow: 0 2px 9px var(--ward-vignette), 0 1px 3px var(--ward-vignette);
 }
 
 .desk-settings {
@@ -62,8 +73,8 @@
   min-height: var(--tap);
   border-color: rgb(245 226 184 / .32);
   border-radius: var(--radius-sm);
-  background: rgb(23 46 43 / .88);
-  box-shadow: 0 3px 12px rgb(17 29 24 / .21);
+  background: var(--surface-hud);
+  box-shadow: 0 3px 12px rgb(31 18 11 / .27);
   backdrop-filter: blur(7px);
 }
 
@@ -90,7 +101,7 @@
 
 .desk-object:is(:hover,:focus-visible,.is-opening) {
   z-index: 3;
-  filter: drop-shadow(0 8px 14px rgb(17 24 21 / .36));
+  filter: drop-shadow(0 8px 14px rgb(31 18 11 / .37));
 }
 .desk-object::before {
   content: '';
@@ -138,7 +149,7 @@
   box-shadow: var(--highlight-paper), 0 3px 9px rgb(31 23 14 / .34);
   background: linear-gradient(105deg, var(--surface-paper-raised), var(--surface-paper-recessed));
   color: var(--ink-primary);
-  font-size: clamp(.75rem, .95vw, .88rem);
+  font-size: clamp(.8125rem, .95vw, .88rem);
   font-weight: 715;
   line-height: 1.25;
   letter-spacing: -.007em;
@@ -167,7 +178,7 @@
   border: 1px solid #fff3cd;
   border-radius: 50%;
   transform: translate(-50%, -50%);
-  box-shadow: 0 0 0 3px rgb(28 46 38 / .67), 0 0 8px rgb(255 212 119 / .75);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bg-ward-ambient) 71%, transparent), 0 0 8px rgb(255 212 119 / .75);
   background: var(--accent-brass);
   pointer-events: none;
   transition: opacity var(--motion);
@@ -197,8 +208,8 @@
   .desk-objects { display: none; }
   .desk::before {
     background:
-      linear-gradient(180deg, rgb(18 39 37 / .68), rgb(16 36 33 / .46) 32%, transparent 67%),
-      linear-gradient(0deg, rgb(15 28 24 / .51), transparent 27%);
+      linear-gradient(180deg, color-mix(in srgb, var(--ward-vignette) 68%, transparent), color-mix(in srgb, var(--bg-ward-ambient) 53%, transparent) 32%, transparent 67%),
+      linear-gradient(0deg, color-mix(in srgb, var(--ward-vignette) 51%, transparent), transparent 27%);
   }
 
   .desk-brand { top: clamp(83px, 15svh, 148px); left: max(23px, env(safe-area-inset-left, 0px)); }
@@ -217,7 +228,7 @@
     border-radius: 50px;
     padding: .7rem .84rem;
     list-style: none;
-    box-shadow: var(--highlight-paper), 0 5px 18px rgb(22 27 19 / .45);
+    box-shadow: var(--highlight-paper), 0 5px 18px rgb(31 18 11 / .45);
   }
   .desk-index-toggle::-webkit-details-marker { display: none; }
   .desk-index-toggle svg:last-child { transform: rotate(180deg); transition: transform 180ms var(--ease); }
@@ -247,7 +258,7 @@
     border: 1px solid var(--hairline-paper);
     border-radius: var(--radius-sm);
     background: var(--surface-paper-raised);
-    font-size: .81rem;
+    font-size: .8125rem;
     font-weight: 660;
     line-height: 1.27;
     text-align: left;

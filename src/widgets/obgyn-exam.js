@@ -7,24 +7,38 @@ const grips = [
   ['leopold-pelvic', 'Panggul', 'Pelvic grip', [70, 73]],
 ];
 const abdominalActions = ['sfh', ...grips.map(([id]) => id), 'fetal-heart'];
+const fetalPlacement = [
+  ['upper-left', 'Kiri atas', 'Upper left', [67, 38]],
+  ['upper-right', 'Kanan atas', 'Upper right', [32, 38]],
+  ['lower-left', 'Kiri bawah', 'Lower left', [67, 62]],
+  ['lower-right', 'Kanan bawah', 'Lower right', [32, 62]],
+];
+const fetalSite = simulation => (simulation.presentation === 'breech' ? 'upper' : 'lower') + '-' + (simulation.fetalBack ?? 'left');
+
+export function dopplerReading(simulation, x, y) {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 100 || y < 0 || y > 100) return 0;
+  const [bestX, bestY] = fetalPlacement.find(([key]) => key === fetalSite(simulation))?.[3] ?? [67, 62];
+  const distanceSquared = (x - bestX) ** 2 + (y - bestY) ** 2;
+  return Math.round(100 * Math.exp(-distanceSquared / 480));
+}
+
+export function nearestAuscultationSite(x, y) {
+  const distance = ([,,, [px,py]]) => (x - px) ** 2 + (y - py) ** 2;
+  return fetalPlacement.reduce((nearest, item) => distance(item) < distance(nearest) ? item : nearest)[0];
+}
 
 function abdominalIllustration(context) {
   const { state, simulation } = context;
   const soundMode = state.tool === 'doppler' || state.tool === 'pinard';
   const measureMode = state.tool === 'tape' || state.tapeStart;
   const completed = done(context, 'sfh');
-  const fetalPlacement = [
-    ['upper-left', 'Kiri atas', 'Upper left', [67, 38]],
-    ['upper-right', 'Kanan atas', 'Upper right', [32, 38]],
-    ['lower-left', 'Kiri bawah', 'Lower left', [67, 62]],
-    ['lower-right', 'Kanan bawah', 'Lower right', [32, 62]],
-  ];
-  return `<figure class="exam-map exam-abdomen">
+  return `<figure class="exam-map exam-abdomen" data-w-abdomen>
     <svg class="exam-diagram" viewBox="0 0 260 240" aria-hidden="true" focusable="false">
       <path d="M77 9Q83 35 62 60Q40 86 41 119Q40 154 65 177L84 192Q94 207 90 226H170Q171 207 180 192L198 177Q221 152 219 119Q221 85 199 60Q176 35 183 9Z"/>
       <ellipse cx="130" cy="117" rx="70" ry="79" fill="#e7b894" stroke="#ac7855" stroke-width="1.4"/>
       <path class="exam-diagram-line" d="M78 69Q130 36 182 69M126 112q7 7 3 14m-10 65q13 5 26 0"/>
-      ${state.tapeStart || completed ? '<path class="exam-tape-visual" d="M130 190Q151 126 130 52"/>' : ''}
+      ${completed ? '<path class="exam-tape-visual" d="M130 190Q151 126 130 52"/>' : ''}
+      <path class="exam-tape-visual exam-tape-live" data-w-tape-live d="M130 190L130 190" hidden/>
     </svg>
     ${measureMode ? `
       ${control('pubis', phrase(context, 'Simfisis', 'Symphysis'), { className: 'exam-map-button', position: [50, 80], source: 'tape', selected: state.tapeStart })}
@@ -59,6 +73,8 @@ function renderAbdomen(context) {
     ['doppler', 'Doppler', 'Doppler', 'doppler'],
     ['pinard', 'Pinard', 'Pinard', 'pinard'],
   ];
+  const listen = ['doppler', 'pinard'].includes(state.tool);
+  const verified = done(context, 'fetal-heart') && state.heartSite === fetalSite(simulation);
   return panel(context, phrase(context, 'Pemeriksaan abdomen obstetri', 'Obstetric abdominal examination'),
     phrase(context, 'Pilih alat. Ukur dari batas atas simfisis pubis ke fundus, nilai presentasi, lalu cari titik dengar di punggung janin.',
       'Choose an instrument. Measure from the top of the pubic symphysis to the fundus, assess presentation, then listen over the fetal back.'),
@@ -66,10 +82,15 @@ function renderAbdomen(context) {
     ${simulation.gestation ? `<p class="exam-instruction">${phrase(context, 'Usia gestasi', 'Gestational age')}: ${esc(simulation.gestation)} ${phrase(context, 'minggu', 'weeks')}</p>` : ''}
     ${choiceBar(context, phrase(context, 'Peralatan', 'Equipment'), tools.map(([id, idText, enText, asset]) =>
       equipment(context, id, idText, enText, asset, state.tool === id, id)))}
-    ${abdominalIllustration(context)}`);
+    ${abdominalIllustration(context)}
+    <div class="exam-doppler-readout" data-w-doppler data-signal="${verified ? 'strong' : 'weak'}" ${listen ? '' : 'hidden'}>
+      <label>${phrase(context, 'Kejelasan sinyal pada model', 'Trainer signal clarity')}
+      <meter min="0" max="100" low="34" high="78" optimum="100" value="${verified ? 100 : 0}"></meter></label>
+      <output data-w-doppler-out>${verified ? '100%' : '0%'}</output>
+    </div>`);
 }
 
-function applyAbdomen(context, { id, source }) {
+function applyAbdomen(context, { id, source, origin }) {
   const { state, simulation } = context;
   if (id.startsWith('tool-')) {
     const tool = id.slice(5);
@@ -84,7 +105,7 @@ function applyAbdomen(context, { id, source }) {
       phrase(context, 'Nol berada di simfisis. Rentangkan pita mengikuti lengkung abdomen menuju fundus.', 'Zero is at the symphysis. Follow the abdominal curve up to the fundus.'));
   }
   if (id === 'fundus') {
-    if (!state.tapeStart && source !== 'tape') return feedback(state, 'pubis',
+    if (!state.tapeStart && !(source === 'tape' && origin === 'pubis')) return feedback(state, 'pubis',
       phrase(context, 'Mulai di batas atas simfisis pubis.', 'Start at the top of the pubic symphysis.'));
     const measure = simulation.sfh;
     const compare = measure && simulation.gestation
@@ -94,11 +115,11 @@ function applyAbdomen(context, { id, source }) {
     return tryAction(context, 'sfh', { ...state, tapeStart: true, tool: 'tape' }, id, compare || finding(context, 'sfh'));
   }
   if (grips.some(([grip]) => grip === id)) return tryAction(context, id, { ...state, tool: 'palpation' }, id);
-  if (!/^fhr-(upper|lower)-(left|right)$/u.test(id)) return null;
+  if (id !== 'fhr-weak' && !/^fhr-(upper|lower)-(left|right)$/u.test(id)) return null;
   const blocked = prepMessage(context, 'fetal-heart');
   if (blocked) return feedback(state, id, blocked);
   const site = id.slice(4);
-  const intended = (simulation.presentation === 'breech' ? 'upper' : 'lower') + '-' + (simulation.fetalBack ?? 'left');
+  const intended = fetalSite(simulation);
   const next = { ...state, heartSite: site, tool: source || state.tool };
   if (site !== intended) return feedback(next, id,
     phrase(context, 'Bunyi belum jelas di titik ini. Gunakan hasil palpasi untuk menemukan punggung janin.', 'The sound is unclear here. Use your palpation findings to locate the fetal back.'));
@@ -198,20 +219,30 @@ function renderSpeculum(context) {
         ? graduatedControl(context, 'blade-angle', phrase(context, 'Orientasi bilah', 'Blade orientation'), state.angle ?? 45, 0, 90, 5, '°') : ''}
       ${steps.map(id => {
         const tool = sampleTools[id] ?? (speculumActions.includes(id) ? 'speculum' : null);
-        const label = id === 'collect-smear'
-          ? phrase(context, 'Putar 5 × 360° searah jarum jam', 'Rotate clockwise 5 × 360°')
-          : null;
         const options = { drop: tool ? id : null, accept: tool };
-        return label ? control(id, label, options) : visualStep(context, id, options);
+        return id === 'collect-smear' ? '' : visualStep(context, id, options);
       }).join('')}
-      ${sample ? `<div class="exam-rotary" data-w-rotary><span class="exam-rotary-dial" aria-hidden="true">↻</span>
-        <progress value="${Math.min(state.turns ?? 0,5)}" max="5" aria-label="${phrase(context,'Putaran sikat','Broom rotations')}"></progress></div>` : ''}
+      ${sample ? broomWheel(context) : ''}
       ${instruction ? `<p class="exam-instruction">${esc(instruction)}</p>` : ''}
       ${!steps.length ? `<p class="exam-instruction">${phrase(context, 'Langkah di meja alat selesai. Lanjutkan penutupan di panel pemeriksaan.', 'The bench sequence is complete. Continue with closure in the examination tray.')}</p>` : ''}
     </div></div>`);
 }
 
-function applySpeculum(context, { id, source, value }) {
+function broomWheel(context) {
+  const turns = Math.min(context.state.turns ?? 0,5);
+  const label = phrase(context, 'Putar satu kali searah jarum jam', 'Turn clockwise once');
+  return `<div class="exam-rotary exam-scrub-rotation" data-w-rotary data-turns="${turns}" style="--rotation:${turns * 360}deg">
+    <button class="exam-control exam-rotary-wheel" data-w-wheel data-w-drop="collect-smear" data-w-accept="smear"
+      type="button" data-w-cmd="collect-smear" aria-label="${esc(label)}">
+      <span class="exam-rotary-dial" aria-hidden="true"><img src="/art/equipment-cytobrush.webp" alt="" draggable="false"></span>
+    </button>
+    <p>${phrase(context, 'Seret melingkar hingga lima putaran penuh. Ketuk atau tekan Spasi untuk satu putaran.', 'Trace five full clockwise turns. Tap or press Space for one turn.')}</p>
+    <progress value="${turns}" max="5" aria-label="${phrase(context, 'Putaran sikat','Broom rotations')}"></progress>
+    <span data-w-turn-count>${Math.floor(turns + .002)}/5</span>
+  </div>`;
+}
+
+function applySpeculum(context, { id, source, value, turns, gesture }) {
   const { state, station } = context;
   const instruments = equipmentFor[station.stationId || station.id];
   if (id.startsWith('tool-')) {
@@ -239,7 +270,16 @@ function applySpeculum(context, { id, source, value }) {
   if (id === 'rotate-speculum' && angle !== 0) return feedback(state, 'blade-angle',
     phrase(context, 'Pada model ini, arahkan bilah ke posisi horizontal sebelum membuka.', 'In this model, rotate the blades to horizontal before opening.'));
 
-  if (id === 'collect-smear') return tryAction(context, id, { ...next, turns:5 }, 'fix-sample');
+  if (id === 'collect-smear') {
+    if (source === 'smear') return feedback(next, id,
+      phrase(context, 'Sikat sudah pada tempatnya. Mulai putaran searah jarum jam.', 'The broom is in place. Start turning clockwise.'));
+    const previous = Math.min(5, Math.max(0, Number(state.turns) || 0));
+    const rotation = gesture && Number.isFinite(turns) ? turns : previous + 1;
+    const total = Math.min(5, Math.max(0, rotation));
+    if (total >= 4.99) return tryAction(context, id, { ...next, turns:5 }, 'fix-sample');
+    return feedback({ ...next, turns:total }, id, phrase(context,
+      'Pertahankan posisi sikat dan lanjutkan searah jarum jam.', 'Keep the broom positioned and continue clockwise.'));
+  }
   const later = [...speculumActions, ...swabActions, ...smearActions].find(
     key => key !== id && context.assessment.prerequisites[key]?.includes(id) && !done(context, key),
   );

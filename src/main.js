@@ -5,10 +5,10 @@ import '@fontsource/ibm-plex-mono/latin-600.css';
 import './styles.css';
 import { cases, caseById } from './cases.js';
 import { encounterById, pickEncounter } from './variants.js';
-import { assessAttempt, recordStationAction, actionRequirements, stationDuration, retryTarget, RUBRIC_VERSION } from './assessment.js';
-import { renderProcedureWorkbench, bindProcedureWorkbench, focusProcedureWorkbench, procedurePatientOverride, procedureElapsed } from './procedures.js';
+import { assessAttempt, recordStationAction, recordConversationActions, actionRequirements, stationDuration, retryTarget, RUBRIC_VERSION } from './assessment.js';
+import { renderProcedureWorkbench, bindProcedureWorkbench, focusProcedureWorkbench, procedureDialogueChoices, resolveProcedureDialogue, procedurePatientOverride, procedureElapsed } from './procedures.js';
 import './procedures.css';
-import { coachLocally, askCoach, coachPrompts } from './coaching.js';
+import { coachLocally, askCoach, coachPrompts, buildDebrief, coachCriteria, debriefOptions, validDebriefSelection } from './coaching.js';
 import './station.css';
 import './desk.css';
 import { renderDesk, bindDesk } from './desk.js';
@@ -16,8 +16,8 @@ import './surfaces.css';
 import './study.css';
 import './widgets/widgets.css';
 import { renderExamWidget, bindExamWidget, focusExamWidget } from './widgets/index.js';
-import { createCircuit, normalizeCircuit, circuitRemaining, enterCircuitStation, completeCircuitStation, nextCircuitStation, abandonCircuit, circuitReport } from './circuit.js';
-import { deckById, cardById, deckForCard, startDrill, answerDrill, drillResults } from './drills.js';
+import { createCircuit, normalizeCircuit, circuitRemaining, pauseCircuitReading, resumeCircuitReading, enterCircuitStation, completeCircuitStation, nextCircuitStation, abandonCircuit, circuitReport } from './circuit.js';
+import { deckById, cardById, deckForCard, startDrill, answerDrill, drillResults, pauseDrill, resumeDrill } from './drills.js';
 import { answerSchedule, loadStudy, saveStudy, readiness } from './study-loop.js';
 import { clock, renderCircuitSetup, renderCircuitPhase, renderCircuitAbandon, renderCircuitReport, renderDecks, renderDrill, renderReadiness, renderLabPicker, labTitles } from './study-views.js';
 import { renderPicker, renderPickerResults, renderTicket, renderLogbook, renderSettings, renderDebrief, stationObjective } from './surfaces.js';
@@ -26,7 +26,7 @@ import { models, maxPatientText, patientLanguage, resolveLocal, sendPatient, nex
 import { createVoiceRecorder, canRecordVoice, maxRecordingMs } from './voice.js';
 import { setSound, playCue, animateLine, animateScene, setReducedMotion } from './effects.js';
 import {
-  loadLocal, saveLocal, mergeAttempts, isCloudConfigured, setupCloud,
+  loadLocal, saveLocal, loadDebriefSelection, saveDebriefSelection, mergeAttempts, isCloudConfigured, setupCloud,
   getCloudAttempts, putCloudAttempt, signIn, signOut, getAccessToken,
 } from './storage.js';
 
@@ -34,8 +34,8 @@ const app = document.querySelector('#app');
 const overlay = document.querySelector('#overlay');
 
 const ui = {
-  id: { clinic:'Ruang Periksa', start:'Buka berkas pasien', book:'Buku jaga', settings:'Pengaturan', resume:'Lanjutkan', exam:'Simulasi OSCE', practice:'Latihan', drill:'Latihan ulang', chief:'Keluhan utama', task:'Tugas stasiun', tray:'Periksa', back:'Kembali', log:'Riwayat dialog', ask:'Tulis pertanyaan untuk pasien…', send:'Kirim', finish:'Akhiri stasiun', ideas:'Ide pertanyaan', phrases:'Frasa pembuka', findings:'Temuan', ready:'Pasien menunggu pertanyaan Anda.', bedside:'Ruang pemeriksaan', saved:'Tersimpan di perangkat', synced:'Tersinkron', saving:'Menyinkronkan…', noTime:'Tanpa batas waktu', report:'Checklist latihan' },
-  en: { clinic:'Ruang Periksa', start:'Open patient files', book:'Shift journal', settings:'Settings', resume:'Continue', exam:'OSCE simulation', practice:'Practice', drill:'Retry practice', chief:'Chief complaint', task:'Station task', tray:'Examine', back:'Back', log:'Dialogue history', ask:'Ask the patient a question…', send:'Send', finish:'End station', ideas:'Question ideas', phrases:'Opening phrases', findings:'Findings', ready:'The patient is waiting for your question.', bedside:'Examination room', saved:'Saved on this device', synced:'Synced', saving:'Syncing…', noTime:'Untimed', report:'Practice checklist' },
+  id: { clinic:'Ruang Periksa', start:'Buka berkas pasien', book:'Buku jaga', settings:'Pengaturan', resume:'Lanjutkan', exam:'Simulasi OSCE', practice:'Latihan', drill:'Latihan ulang', chief:'Keluhan utama', task:'Tugas stasiun', tray:'Periksa', back:'Kembali', log:'Riwayat dialog', ask:'Tulis pertanyaan untuk pasien…', send:'Kirim', finish:'Akhiri stasiun', ideas:'Ide pertanyaan', phrases:'Frasa', findings:'Temuan', ready:'Pasien menunggu pertanyaan Anda.', bedside:'Ruang pemeriksaan', saved:'Tersimpan di perangkat', synced:'Tersinkron', saving:'Menyinkronkan…', noTime:'Tanpa batas waktu', report:'Checklist latihan' },
+  en: { clinic:'Ruang Periksa', start:'Open patient files', book:'Shift journal', settings:'Settings', resume:'Continue', exam:'OSCE simulation', practice:'Practice', drill:'Retry practice', chief:'Chief complaint', task:'Station task', tray:'Examine', back:'Back', log:'Dialogue history', ask:'Ask the patient a question…', send:'Send', finish:'End station', ideas:'Question ideas', phrases:'Phrases', findings:'Findings', ready:'The patient is waiting for your question.', bedside:'Examination room', saved:'Saved on this device', synced:'Synced', saving:'Syncing…', noTime:'Untimed', report:'Practice checklist' },
 };
 const escape = (value = '') => String(value).replace(/[&<>"']/g,char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const icons = import.meta.glob(['/node_modules/lucide-static/icons/{door-open,book-open,settings,arrow-right,arrow-left,clipboard,clock,mic,send,stethoscope,ear,history,chevron-right,chevron-down,x,check,folder-open,pause,volume-2,cloud,flask-conical,notebook-pen,repeat-2,headphones,scan-eye,square,circle-help,lock-keyhole,package,bandage,file-text,heart-pulse,baby,archive,minus,folder,panel-top,timer,loader-circle,mic-off,triangle-alert,folder-closed,heart,box,play,route,search,chevrons-up-down,bookmark,star,circle}.svg'], {eager:true,query:'?raw',import:'default'});
@@ -69,7 +69,7 @@ let coachAbort;
 let tutorBusy = false;
 let tutorTurns = [];
 const debriefs = new Map();
-const debriefPending = new Set();
+const debriefPending = new Map();
 let draft = '';
 let talkRequest;
 let talkBusy = false;
@@ -124,6 +124,10 @@ function showDialog(title,content,style='') {
   labDispose?.();
   labDispose = undefined;
   const previous = overlay.querySelector('dialog[open]');
+  if (previous?.classList.contains('drill-dialog') && !style.split(' ').includes('drill-dialog')) {
+    flashRun = pauseDrill(flashRun);
+  }
+  if (previous && !style.split(' ').includes('circuit-dialog')) pauseDoorBrief(previous);
   if (!previous) dialogReturn = document.activeElement;
   overlay.innerHTML = `<dialog class="dialog ${style}" aria-labelledby="dialog-title">
      <div class="dialog-head"><h2 id="dialog-title" tabindex="-1" autofocus>${escape(title)}</h2><button class="icon-control" data-act="close" aria-label="${L('Tutup','Close')}">${icon('x')}</button></div>
@@ -147,6 +151,8 @@ function showDialog(title,content,style='') {
 function closeDialog() {
   const dialog = overlay.querySelector('dialog');
   if (!dialog) return;
+  pauseDoorBrief(dialog);
+  if (dialog.classList.contains('drill-dialog')) flashRun = pauseDrill(flashRun);
   labDispose?.();
   labDispose = undefined;
   if (dialog.classList.contains('tutor-dialog')) {
@@ -197,12 +203,18 @@ function game() {
   const benchOpen = Boolean(attempt.view?.examBench);
   const circuit = currentCircuit();
   const circuitExam = circuit?.phase === 'exam' && attempt.circuitId === circuit.id;
+  const hasTimer = timed();
+  const runLabel = circuit && attempt.circuitId === circuit.id ? `${L('Sirkuit','Circuit')} · ${circuit.index+1}/${circuit.steps.length}` : modeName(attempt.mode);
   return `<main id="game" class="station ${procedure ? 'lab' : ''}" tabindex="-1">
     <header class="station-hud">
       ${btn(L('Ruang jaga','Nurses’ desk'),'home','arrow-left','class="quiet"')}
-      <div class="station-title"><h1>${escape(field(chosen,'title'))}</h1><div><span>${circuit && attempt.circuitId === circuit.id ? `${L('Sirkuit','Circuit')} · ${circuit.index+1}/${circuit.steps.length}` : escape(modeName(attempt.mode))}</span><span class="save-status" id="save-status" role="status"></span>${circuitExam ? btn(L('Hentikan sirkuit','Abandon circuit'),'circuit-abandon',null,'class="plain circuit-exit"') : ''}</div></div>
+      <div class="station-title">
+        <h1>${escape(field(chosen,'title'))}</h1>
+        <div><span>${escape(runLabel)}${hasTimer ? '' : ' · ' + labels().noTime}</span><span class="save-status" id="save-status" role="status"></span>
+          ${circuitExam ? btn(L('Hentikan sirkuit','Abandon circuit'),'circuit-abandon',null,'class="plain circuit-exit"') : ''}</div>
+      </div>
       <div class="hud-end">
-        ${timed() ? `<div class="timer" id="timer" role="timer" aria-label="${L('Sisa waktu','Time remaining')}">${icon('clock')}<span></span></div>` : `<span class="untimed">${labels().noTime}</span>`}
+        ${hasTimer ? `<div class="timer" id="timer" role="timer" aria-label="${L('Sisa waktu','Time remaining')}">${icon('clock')}<span></span></div>` : ''}
         ${btn(labels().finish,'finish',null,'class="gold end-control"')}
         <button type="button" data-act="settings" class="icon-control hud-settings" aria-label="${labels().settings}">${icon('settings')}</button>
       </div>
@@ -514,6 +526,16 @@ function updateStudy(changes) {
   study = {...study,...changes};
   saveStudy(study,user?.id);
 }
+function pauseDoorBrief(dialog) {
+  if (!dialog.querySelector('#circuit-clock')) return;
+  const current = currentCircuit();
+  const paused = pauseCircuitReading(current);
+  if (paused !== current) updateStudy({circuit:paused});
+}
+function restoreCircuit() {
+  const circuit = currentCircuit();
+  if (circuit && circuit.phase !== 'finished' && circuit.readingPausedAt == null) openCircuit();
+}
 function circuitDialog(heading, content) {
   showDialog(heading,content,'study-dialog circuit-dialog');
 }
@@ -526,7 +548,7 @@ function newCircuit(track, count) {
   openCircuit();
 }
 function openCircuit() {
-  const circuit = currentCircuit();
+  let circuit = currentCircuit();
   if (!circuit) return showCircuitSetup();
   if (circuit.phase === 'finished') return circuitDialog(L('Hasil sirkuit OSCE','OSCE circuit results'),
     renderCircuitReport(viewUI,circuitReport(circuit,attempts,id => encounterById.get(id))));
@@ -535,8 +557,13 @@ function openCircuit() {
     updateStudy({circuit:null});
     return openCircuit();
   }
-  if (circuit.phase === 'reading' && circuitRemaining(circuit) <= 0) return enterCircuit(true);
   if (circuit.phase === 'exam') return loadCircuitAttempt(true);
+  if (circuit.phase === 'reading') {
+    const now = Date.now();
+    const active = resumeCircuitReading(circuitRemaining(circuit,now) <= 0 ? pauseCircuitReading(circuit,now) : circuit,now);
+    if (active !== circuit) updateStudy({circuit:active});
+    circuit = active;
+  }
   const heading = circuit.phase === 'reading' ? L('Instruksi di depan pintu','Door brief') : L('Jeda antarstasiun','Between stations');
   circuitDialog(heading,renderCircuitPhase(viewUI,circuit,chart,circuitRemaining(circuit)));
 }
@@ -563,7 +590,7 @@ function confirmCircuitAbandon() {
 }
 function enterCircuit(show) {
   const circuit = currentCircuit();
-  if (circuit?.phase !== 'reading') return;
+  if (circuit?.phase !== 'reading' || circuit.readingPausedAt != null) return;
   updateStudy({circuit:enterCircuitStation(circuit)});
   loadCircuitAttempt(show);
   if (show && currentCircuit()?.phase === 'exam') playCue('bell');
@@ -616,17 +643,20 @@ function finishCircuitStep(item, show) {
 }
 function showFlashRun() {
   if (!flashRun) return;
+  const now = Date.now();
+  flashRun = resumeDrill(flashRun,now);
   const deck = deckById(flashRun.deckId);
-  const finished = flashRun.index >= flashRun.ids.length || Date.now() >= flashRun.deadline;
+  const expired = flashRun.index < flashRun.ids.length && now >= flashRun.deadline;
+  const finished = flashRun.finished || flashRun.index >= flashRun.ids.length || expired;
   if (finished && !flashRun.finished) {
-    flashRun = {...flashRun,finished:true};
+    flashRun = {...flashRun,finished:true,expired};
     const score=drillResults(flashRun);
     const prior=study.decks[deck.id];
     const previousBest=prior?.total === score.total ? prior.bestPoints ?? prior.points : 0;
-    updateStudy({decks:{...study.decks,[deck.id]:{...score,bestPoints:Math.max(previousBest,score.points),at:Date.now()}}});
+    updateStudy({decks:{...study.decks,[deck.id]:{...score,bestPoints:Math.max(previousBest,score.points),at:now}}});
   }
-  showDialog(finished ? L('Hasil latihan kilat','Flash-drill results') : L(...deck.title),
-    renderDrill(viewUI,flashRun),'study-dialog drill-dialog');
+  showDialog(finished ? L('Hasil latihan kilat','Flash drill results') : L(...deck.title),
+    renderDrill(viewUI,flashRun,now),'study-dialog drill-dialog');
 }
 function openDeck(id, cardId) {
   const deck = deckById(id);
@@ -643,7 +673,9 @@ function flashAnswer(selected) {
   flashRun = next;
   updateStudy({cards:{...study.cards,[id]:answerSchedule(study.cards[id],correct)}});
   showFlashRun();
-  overlay.querySelector('[data-act="drill-next"]')?.focus({preventScroll:true});
+  const feedback = overlay.querySelector('.drill-feedback');
+  feedback?.scrollIntoView({block:'nearest'});
+  feedback?.querySelector('#drill-feedback-title')?.focus({preventScroll:true});
 }
 async function openLab(id,mode) {
   if (!Object.hasOwn(labTitles,id)) return;
@@ -659,11 +691,11 @@ async function openLab(id,mode) {
 function studyTick() {
   const circuit = currentCircuit();
   const now = Date.now();
-  const circleClock = overlay.querySelector('#circuit-clock');
-  if (circuit?.phase === 'reading') {
+  const circleClock = overlay.querySelector('dialog[open] #circuit-clock');
+  if (circuit?.phase === 'reading' && circleClock && circuit.readingPausedAt == null) {
     const ms = circuitRemaining(circuit,now);
-    if (ms <= 0) enterCircuit(Boolean(circleClock));
-    else if (circleClock && circleClock.textContent !== clock(ms)) circleClock.textContent = clock(ms);
+    if (ms <= 0) enterCircuit(true);
+    else if (circleClock.textContent !== clock(ms)) circleClock.textContent = clock(ms);
   }
   if (circuit?.phase === 'exam') {
     const step = circuit.steps[circuit.index];
@@ -672,7 +704,7 @@ function studyTick() {
       loadCircuitAttempt(scene === 'game' && attempt?.id === step.attemptId || Boolean(overlay.querySelector('.circuit-dialog')));
     }
   }
-  if (flashRun && !flashRun.finished) {
+  if (flashRun && !flashRun.finished && flashRun.pausedMs === undefined) {
     const line = overlay.querySelector('#drill-clock');
     const ms = flashRun.deadline-now;
     if (ms <= 0 && line) showFlashRun();
@@ -699,7 +731,8 @@ function handleStudyAction(act,id,button) {
       break;
     case 'drill-back':
     case 'flash-drills':
-      showDialog(L('Latihan kilat','Flash-drills'),renderDecks(viewUI,study,flashRun && !flashRun.finished && flashRun.deadline > Date.now()),'study-dialog deck-dialog');
+      flashRun = pauseDrill(flashRun);
+      showDialog(L('Latihan kilat','Flash drills'),renderDecks(viewUI,study,flashRun && !flashRun.finished),'study-dialog deck-dialog');
       break;
     case 'deck': openDeck(id); break;
     case 'drill-card': openDeck(deckForCard(id)?.id,id); break;
@@ -741,7 +774,9 @@ const debriefKey = () => attempt.id + ':' + prefs.language;
 const scoringCriteria = result => result.groups.flatMap(group => group.rows);
 function coachSummary(result) {
   const key=debriefKey();
-  const note=debriefs.get(key) || coachLocally(chosen,{kind:'debrief',language:prefs.language,criteria:scoringCriteria(result)});
+  const fields=debriefFields(result);
+  const saved=storedDebrief(fields);
+  const note=saved || coachLocally(chosen,fields);
   const strength=note.strengths[0];
   const priority=note.priorities[0];
   return `<section class="coach-summary" aria-labelledby="coach-summary-title">
@@ -751,29 +786,49 @@ function coachSummary(result) {
     <div class="coach-controls">
       ${note.next ? btn(L('Latih bagian ini','Practice this skill'),'drill','repeat-2',`class="gold" data-id="${escape(note.next.id)}"`) : ''}
       ${btn(L('Tanya pembimbing','Ask the tutor'),'tutor','circle-help','class="paper-control"')}
-      ${user && !debriefs.has(key) ? btn(debriefPending.has(key) ? L('Menyiapkan ulasan…','Preparing debrief…') : L('Ulas dengan AI','Review with AI'),'ai-debrief',null,`class="paper-control ${debriefPending.has(key) ? 'is-loading' : ''}" ${debriefPending.has(key) ? 'disabled' : ''}`) : ''}
-      ${debriefs.has(key) ? `<small role="status">${note.source === 'ai' ? L('Prioritas dipilih AI','Priority selected by AI') : L('AI sedang tidak tersedia. Ulasan dari panduan stasiun tetap tersedia.','AI is unavailable. You can still use the debrief from the station guide.')}</small>` : ''}
+      ${user && saved?.source !== 'ai' ? btn(debriefPending.has(key) ? L('Menyiapkan ulasan…','Preparing debrief…') : L('Ulas dengan AI','Review with AI'),'ai-debrief',null,`class="paper-control ${debriefPending.has(key) ? 'is-loading' : ''}" ${debriefPending.has(key) ? 'disabled' : ''}`) : ''}
+      ${saved ? `<small role="status">${note.source === 'ai' ? L('Prioritas dipilih AI','Priority selected by AI') : L('AI sedang tidak tersedia. Ulasan dari panduan stasiun tetap tersedia.','AI is unavailable. You can still use the debrief from the station guide.')}</small>` : ''}
     </div>
   </section>`;
 }
 function review() {
   return renderDebrief(viewUI,{chosen,attempt,filter,coachSummary});
 }
+function debriefFields(result) {
+  return {kind:'debrief',language:prefs.language,model:attempt.model || prefs.model,criteria:scoringCriteria(result)};
+}
+function storedDebrief(fields) {
+  const selection=loadDebriefSelection(attempt,fields.language,user?.id);
+  if (selection && validDebriefSelection(debriefOptions(coachCriteria(chosen,fields.criteria,fields.language)),selection)) {
+    return buildDebrief(chosen,fields,selection,'ai');
+  }
+  return debriefs.get(debriefKey());
+}
 async function requestDebrief() {
   if (scene !== 'review' || !user) return;
   const key=debriefKey();
-  if (debriefPending.has(key) || debriefs.has(key)) return;
   const encounter=chosen;
-  const fields={kind:'debrief',language:prefs.language,model:attempt.model || prefs.model,criteria:scoringCriteria(assessAttempt(chosen,attempt))};
-  debriefPending.add(key);
+  const item=attempt;
+  const owner=user.id;
+  const fields=debriefFields(assessAttempt(encounter,item));
+  if (debriefPending.has(key) || storedDebrief(fields)?.source === 'ai') return;
+  const controller=new AbortController();
+  debriefPending.set(key,controller);
   render(false);
   try {
-    debriefs.set(key,await askCoach(encounter,{...fields,accessToken:await getAccessToken()}));
+    const accessToken=await getAccessToken();
+    if (controller.signal.aborted || user?.id !== owner) return;
+    const note=await askCoach(encounter,{...fields,accessToken,signal:controller.signal});
+    if (controller.signal.aborted || user?.id !== owner) return;
+    debriefs.set(key,note);
+    if (note.source === 'ai') {
+      saveDebriefSelection(item,fields.language,owner,{strength:note.strengths[0]?.id ?? null,priority:note.priorities[0]?.id ?? null});
+    }
   } catch {
-    debriefs.set(key,coachLocally(encounter,fields));
+    if (!controller.signal.aborted && user?.id === owner) debriefs.set(key,coachLocally(encounter,fields));
   } finally {
-    debriefPending.delete(key);
-    if (scene === 'review' && debriefKey() === key) {
+    if (debriefPending.get(key) === controller) debriefPending.delete(key);
+    if (scene === 'review' && user?.id === owner && debriefKey() === key && !controller.signal.aborted) {
       const focusLost=document.activeElement === document.body;
       render(false);
       if (focusLost) app.querySelector('[data-act="tutor"]')?.focus({preventScroll:true});
@@ -1039,13 +1094,17 @@ function sweep() {
   expired.forEach(item => put(updatedResult(item,'timeout')));
   if (expired.length && scene === 'home' && !overlay.querySelector('dialog')) render(false);
 }
+function availableIdeas() {
+  const pause = procedureDialogueChoices(chosen,attempt);
+  return pause.length ? pause : nextSuggestions(chosen,attempt,{guided:!timed()});
+}
 function renderIdeas(open = app.querySelector('#ideas')?.hidden === false) {
   const el = app.querySelector('#ideas');
   if (!el) return;
   el.hidden = !open;
   app.querySelector('[data-act="ideas"]').setAttribute('aria-expanded',String(open));
   if (!open) return;
-  const options = nextSuggestions(chosen,attempt,{guided:!timed()});
+  const options = availableIdeas();
   const contents = options.map(line => btn(line[prefs.language] || line.id,'suggest',null,`class="paper-control" data-id="${escape(line.intent)}"`)).join('')
     || `<p>${L('Topik panduan sudah dibahas. Lanjutkan dengan pertanyaan sendiri.','You’ve covered the suggested topics. Continue with a question of your own.')}</p>`;
   if (el.dataset.contents !== contents) {el.dataset.contents=contents; el.innerHTML=contents;}
@@ -1204,7 +1263,7 @@ async function ask(text, intent) {
   const context = {lastIntent:attempt.lastIntent,lastSpeech:attempt.lastSpeech,askedIntents:attempt.askedIntents,intentCounts:attempt.intentCounts};
   let result;
   try {
-    const token = user && !intent ? await getAccessToken() : null;
+    const token = user && !intent && !procedureDialogueChoices(chart,attempt).length ? await getAccessToken() : null;
     result = token ? await sendPatient(chart,{text,model,language,context,accessToken:token,signal:abort.signal})
       : resolveLocal(chart,{text,intent,language,context});
   } catch {
@@ -1221,31 +1280,28 @@ async function ask(text, intent) {
   const replyLanguage=patientLanguage(text,language);
   const wantsConsent=result.topicIds?.includes('consent');
   const requiresExplanation=wantsConsent && !attempt.done.explain && !attempt.explainedInDialogue && !result.topicIds.includes('explanation');
-  const topicIds=(result.topicIds || []).filter(id => id !== 'consent' || !requiresExplanation);
-  const response = procedurePatientOverride(chosen,attempt,result.topicIds,replyLanguage)
-    ?? (requiresExplanation
+  const pauseTurn = resolveProcedureDialogue(chart,attempt,{text,intent,language:replyLanguage});
+  const pauseReply = pauseTurn?.text ?? procedurePatientOverride(chart,attempt,result.topicIds,replyLanguage);
+  const topicIds=pauseReply ? [] : (result.topicIds || []).filter(id => id !== 'consent' || !requiresExplanation);
+  const response = pauseReply ?? (requiresExplanation
       ? (replyLanguage === 'en' ? 'Could you explain what you’re going to do first, Doctor?' : 'Boleh jelaskan dulu apa yang akan dilakukan, Dok?') : result.text);
   const reaction = {text:response,speaker:chosen.name,pose:'speak'};
   const transcript = [...(attempt.transcript || []).slice(-118),{speaker:L('Anda','You'),text},{speaker:chosen.name,text:response}];
-  const explainedInDialogue = attempt.explainedInDialogue || result.topicIds?.includes('explanation');
-  let evidence = attempt;
-  for (const row of all(chosen)) {
-    if (row.intent && topicIds.includes(row.intent) && (attempt.mode !== 'drill' || attempt.target.includes(row.id))) {
-      const prepared = new Set(scoringCriteria(assessAttempt(chosen,evidence)).flatMap(item => item.credited));
-      if (actionRequirements(chosen,row).every(key => prepared.has(key))) {
-        evidence = {...evidence,...recordStationAction(evidence,row,{title:field(row,'label'),text:field(row,'observation')})};
-      }
-    }
-  }
+  const explainedInDialogue = attempt.explainedInDialogue || topicIds.includes('explanation');
+  const evidence = recordConversationActions(chart,attempt,topicIds,row => ({
+    title:field(row,'label'),text:field(row,'observation'),
+  }));
   const {ledger, done, order, log} = evidence;
   const askedIntents=[...new Set([...(attempt.askedIntents || []),...topicIds])];
   const intentCounts={...attempt.intentCounts};
   for (const topic of topicIds) intentCounts[topic]=(intentCounts[topic] || 0)+1;
-  commit({ledger,done,order,log,reaction,lastSpeech:{speaker:chosen.name,text:response},transcript,lastIntent:topicIds[0] ?? null,
-    explainedInDialogue,patientSource:result.source,askedIntents,intentCounts});
-  renderIdeas(!app.querySelector('#ideas').hidden || (!timed() && chosen.kind === 'procedure' && topicIds.includes('concerns')));
+  const syncBench = chart.kind === 'procedure' && (evidence !== attempt || pauseTurn);
+  commit({ledger,done,order,log,reaction,lastSpeech:{speaker:chart.name,text:response},transcript,lastIntent:topicIds[0] ?? null,
+    explainedInDialogue,patientSource:result.source,askedIntents,intentCounts,...(pauseTurn ? {workbench:pauseTurn.workbench} : {})});
+  renderIdeas(!app.querySelector('#ideas').hidden || Boolean(pauseReply) || (!timed() && chart.kind === 'procedure' && topicIds.includes('concerns')));
   app.querySelector('#patient-route').outerHTML=patientRoute(viewUI,result.source);
   renderTray();
+  if (syncBench) renderWorkbench();
   renderExamWorkbench();
   playCue('reply');
   updateStage();
@@ -1295,19 +1351,26 @@ document.addEventListener('click',async event => {
     playCue('paper');
   }
   if (act === 'dossier-tab') selectDossierTab(id,true);
-  if (act === 'bench') app.querySelector('#procedure-bench-title')?.focus();
+  if (act === 'bench') {
+    const bench=app.querySelector('#procedure-workbench');
+    if (bench) {
+      const reduced=prefs.reduce || matchMedia('(prefers-reduced-motion: reduce)').matches;
+      bench.scrollIntoView({behavior:reduced ? 'instant' : 'smooth',block:'nearest'});
+      bench.querySelector('#procedure-bench-title')?.focus({preventScroll:true});
+    }
+  }
   if (act === 'procedure-check-patient') {
     selectDossierTab('findings');
     app.querySelector('#patient-line')?.focus();
   }
   if (act === 'exam-bench') {
     const open=app.querySelector('#exam-workbench').hidden;
-    if (open && panel === 'tray' && matchMedia('(max-width: 605px)').matches) {setPanel(''); renderTray();}
+    if (open && panel === 'tray' && matchMedia('(max-width: 600px)').matches) {setPanel(''); renderTray();}
     setExamBench(open);
   }
   if (act === 'tray') {
     setPanel(panel === 'tray' ? '' : 'tray');
-    if (panel && attempt.view?.examBench && matchMedia('(max-width: 605px)').matches) setExamBench(false);
+    if (panel && attempt.view?.examBench && matchMedia('(max-width: 600px)').matches) setExamBench(false);
     renderTray();
     if (panel) {animateScene(app.querySelector('#tray'),'tray'); app.querySelectorAll('#tray button')[1]?.focus();}
     else app.querySelector('.stage-control [data-act="tray"]')?.focus();
@@ -1331,7 +1394,7 @@ document.addEventListener('click',async event => {
     (app.querySelector('#ideas').hidden ? button : app.querySelector('#ideas button'))?.focus();
   }
   if (act === 'suggest') {
-    const option = nextSuggestions(chosen,attempt,{guided:!timed()}).find(line => line.intent === id);
+    const option = availableIdeas().find(line => line.intent === id);
     if (!option) return;
     const input=app.querySelector('#utterance');
     draft=option[prefs.language] || option.id;
@@ -1484,6 +1547,8 @@ setupCloud(next => {
   stopInput();
   closeDialog();
   debriefs.clear();
+  for (const controller of debriefPending.values()) controller.abort();
+  debriefPending.clear();
   user=next;
   queue.clear();
   scene='home';
@@ -1495,7 +1560,7 @@ setupCloud(next => {
   flashRun=undefined;
   sweep();
   render();
-  if (currentCircuit()?.phase !== 'finished' && currentCircuit()) openCircuit();
+  restoreCircuit();
   if (user) void pull(user.id);
 });
 window.addEventListener('online',() => { if (user) void pull(user.id); });
@@ -1520,4 +1585,4 @@ applyPrefs();
 sweep();
 render(false);
 
-if (currentCircuit()?.phase !== 'finished' && currentCircuit()) openCircuit();
+restoreCircuit();

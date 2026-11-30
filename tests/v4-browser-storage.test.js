@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { assessAttempt, retryTarget } from '../src/assessment.js';
-import { loadLocal, mergeAttempts, saveLocal } from '../src/storage.js';
+import { loadDebriefSelection, loadLocal, mergeAttempts, saveDebriefSelection, saveLocal } from '../src/storage.js';
 import { encounterById } from '../src/variants.js';
 
 const oldStations = [
@@ -93,4 +93,27 @@ test('v2/v3 rubric events retain their marks and beat an unfinished browser copy
     assert.equal(result.points, 1, caseId + ': synced mark');
     assert.equal(result.total, rubricTotal, caseId + ': archived rubric denominator');
   }
+});
+
+test('the debrief selection is scoped to the completed encounter, account and language', t => {
+  const store = new Map();
+  const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem: key => store.get(key) ?? null,
+    setItem: (key,value) => store.set(key,value),
+  }});
+  t.after(() => {
+    if (originalStorage) Object.defineProperty(globalThis,'localStorage',originalStorage);
+    else delete globalThis.localStorage;
+  });
+
+  const record = sampleAttempt('iud','preferences');
+  const selection = {strength:'preferences',priority:'consent'};
+  assert.ok(saveDebriefSelection(record,'id','user-a',selection));
+  assert.deepEqual(loadDebriefSelection(JSON.parse(JSON.stringify(record)),'id','user-a'),selection);
+  assert.equal(loadDebriefSelection(record,'en','user-a'),null);
+  assert.equal(loadDebriefSelection(record,'id','user-b'),null);
+  assert.equal(loadDebriefSelection({...record,caseId:'implant'},'id','user-a'),null);
+  assert.equal(saveDebriefSelection({...record,endedAt:null},'id','user-a',selection),false);
+  assert.equal(saveDebriefSelection(record,'id','user-a',{...selection,strength:'<script>'}),false);
 });

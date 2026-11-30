@@ -4,6 +4,8 @@ import { actionRequirements, assessAttempt, recordStationAction, RUBRIC_VERSION 
 import { encounterById } from '../src/variants.js';
 import { applyWidgetCommand, examWidgetActionIds, renderExamWidget } from '../src/widgets/index.js';
 import { hearingPattern, pupilResponse } from '../src/widgets/eye-ent.js';
+import { dopplerReading, nearestAuscultationSite } from '../src/widgets/obgyn-exam.js';
+import { broomRotation } from '../src/widgets/tactile.js';
 
 function harness(id, definitions, simulation = {}) {
   const rows = definitions.map(definition => {
@@ -56,6 +58,8 @@ test('limb targets offer direct markers and grade MRC after a strength observati
   game.record('consent');
   assert.equal(game.command('point-biceps', { source: 'hammer' }).actionId, 'biceps-right');
   assert.match(game.html(), /3\+/u);
+  assert.match(game.html(), /exam-hammer-swing/u);
+  assert.match(game.html(), /data-drag-tool/u);
   game.command('mode-power');
   assert.equal(game.command('point-shoulder-abduction').actionId, undefined);
   assert.equal(game.command('grade-5').actionId, undefined);
@@ -95,6 +99,8 @@ test('visual station records alternating reflex, lens focus and fundus targets',
   assert.match(game.html(), /both pupils dilate relatively/iu);
   assert.equal(game.command('anterior-segment').actionId, 'anterior-segment');
   assert.equal(game.command('fundoscopy').actionId, undefined);
+  assert.match(game.html(), /<label for="exam-control-dioptres">Simulated lens<\/label>/u);
+  assert.match(game.html(), /id="exam-control-dioptres" type="range" aria-valuetext="10 D"/u);
   game.command('dioptres', { value: 0 });
   game.command('red-reflex');
   assert.equal(game.command('fundoscopy').actionId, 'fundoscopy');
@@ -116,7 +122,7 @@ test('Rinne and Weber distinguish left conductive and right sensorineural loss',
   game.command('module-hearing');
   assert.match(game.html(), /data-w-drop="mastoid-left"/u);
   assert.equal(game.command('mastoid-left').actionId, undefined);
-  game.command('strike');
+  assert.deepEqual(game.command('strike').sound, { cue:'tuning-fork' });
   for (const site of ['mastoid-left', 'air-left', 'mastoid-right']) assert.equal(game.command(site).actionId, undefined);
   assert.equal(game.command('air-right').actionId, 'rinne');
   assert.equal(game.command('forehead', { source: 'fork' }).actionId, 'weber');
@@ -153,6 +159,8 @@ test('SFH drag or tap plus the Leopold sequence finds the breech fetal heart wit
   game.command('tool-tape');
   assert.match(game.html(), /data-w-source="tape"/u);
   assert.equal(game.command('fundus').actionId, undefined);
+  assert.equal(game.command('fundus', { source:'tape', origin:'tool-tape' }).actionId, undefined);
+  assert.equal(game.command('fundus', { source:'tape', origin:'pubis' }).actionId, 'sfh');
   game.command('pubis');
   assert.equal(game.command('fundus').actionId, 'sfh');
   assert.equal(game.command('fundus', { source: 'tape' }).actionId, 'sfh');
@@ -163,6 +171,24 @@ test('SFH drag or tap plus the Leopold sequence finds the breech fetal heart wit
   const heart = game.command('fhr-upper-right', { source: 'doppler' });
   assert.equal(heart.actionId, 'fetal-heart');
   assert.deepEqual(heart.sound, { bpm: 144 });
+});
+
+test('the probe preview is strongest over the modeled fetal back', () => {
+  const breech = { presentation:'breech', fetalBack:'right' };
+  assert.equal(dopplerReading(breech, 32, 38), 100);
+  assert.ok(dopplerReading(breech, 37, 45) < 100);
+  assert.ok(dopplerReading(breech, 67, 62) < 10);
+  assert.equal(dopplerReading(breech, -1, 34), 0);
+  assert.equal(nearestAuscultationSite(32, 38), 'upper-right');
+  assert.equal(nearestAuscultationSite(67, 62), 'lower-left');
+});
+
+test('broom rotation unwraps clockwise across the angle seam and rejects a jump', () => {
+  const radians = degrees => degrees * Math.PI / 180;
+  assert.ok(Math.abs(broomRotation(radians(170), radians(-170), 2) - (2 + 1 / 18)) < .000001);
+  assert.equal(broomRotation(radians(-170), radians(170), 0), 0);
+  assert.equal(broomRotation(0, Math.PI, 2), 2);
+  assert.equal(broomRotation(0, radians(45), 4.99), 5);
 });
 
 test('speculum uses preparation, blade angle and five broom turns before fixation and removal', () => {
@@ -181,8 +207,13 @@ test('speculum uses preparation, blade angle and five broom turns before fixatio
   game.command('blade-angle', { value: 0 });
   for (const id of ['rotate-speculum', 'open-speculum', 'inspect-cervix']) assert.equal(game.command(id).actionId, id);
   assert.match(game.html(), /Cervical sampling broom/u);
-  game.command('tool-smear');
-  const sampling=game.command('collect-smear');
+  assert.equal(game.command('collect-smear', { source:'smear' }).actionId, undefined);
+  assert.match(game.html(), /data-w-wheel/u);
+  assert.equal(game.command('collect-smear').widget.speculum.turns, 1);
+  assert.equal(game.command('collect-smear', { gesture:true, turns:2.25 }).widget.speculum.turns, 2.25);
+  game.restore();
+  assert.equal(game.command('collect-smear', { gesture:true, turns:4.8 }).actionId, undefined);
+  const sampling=game.command('collect-smear', { gesture:true, turns:5 });
   assert.equal(sampling.actionId,'collect-smear');
   assert.equal(sampling.widget.speculum.turns,5);
   game.restore();

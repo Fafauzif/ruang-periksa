@@ -195,8 +195,14 @@ const phaseResults = {
   document: ['Dokumentasi dan rencana tindak lanjut siap ditinjau.', 'The documentation and follow-up plan are ready for review.'],
 };
 
+const dialogueIntents = {
+  preferences: ['symptoms', 'history'],
+  explain: ['explanation'],
+  consent: ['consent'],
+};
+
 function step(id, label, labelEn, why, whyEn, requires = []) {
-  return action(id, label, labelEn, ...phaseResults[id], why, whyEn, { requires });
+  return action(id, label, labelEn, ...phaseResults[id], why, whyEn, { requires, dialogueIntents: dialogueIntents[id] });
 }
 const prepare = step('hygiene', 'Siapkan area, kebersihan tangan dan alat', 'Prepare the area, hand hygiene, and equipment',
   'Cek kesiapan, kebersihan, integritas kemasan, dan protokol sebelum tahap prosedur.',

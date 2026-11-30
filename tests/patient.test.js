@@ -240,3 +240,13 @@ test('every station handles ordinary Indonesian and English greetings offline', 
     assert.equal(resolveLocal(chart, {text: 'Assalamualaikum.'}).text, 'Waalaikumsalam, Dok.');
   }
 });
+
+test('OSCE phrases include neutral history wording and model descriptions omit raw token pricing', () => {
+  const evidence = {askedIntents:['identity','symptoms']};
+  const timed = nextSuggestions(motor,evidence,{guided:false});
+  assert.ok(timed.some(item => item.intent === 'onset' && item.en === 'When did this first start?'));
+  assert.ok(timed.some(item => item.intent === 'history' && item.id === 'Boleh ceritakan riwayat kesehatan Anda?'));
+  assert.ok(timed.every(item => !item.coach && !/(right arm|right leg|lengan kanan|kaki kanan)/i.test(item.en + item.id)));
+  assert.equal(models.length,4);
+  assert.doesNotMatch(models.map(model => model.description + model.descriptionEn).join(' '),/\$|USD|per million|per juta/i);
+});

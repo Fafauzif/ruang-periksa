@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import { deepEqual, equal, match } from 'node:assert/strict';
 import { extraCases } from '../src/extra-cases.js';
-import { procedurePatientOverride, renderProcedureWorkbench, updateProcedureWorkbench } from '../src/procedures.js';
+import { assessAttempt, recordConversationActions, RUBRIC_VERSION } from '../src/assessment.js';
+import { focusProcedureWorkbench, procedureDialogueChoices, procedurePatientOverride, renderProcedureWorkbench, resolveProcedureDialogue, updateProcedureWorkbench } from '../src/procedures.js';
 
 function rehearsal(caseId, input = {}) {
   const entry = extraCases.find(item => item.id === caseId);
@@ -113,6 +114,7 @@ test('Locked actions expose their prerequisites before activation, while phase c
   const completed = renderProcedureWorkbench(initial.entry, initial.attempt, 'en');
   match(completed, /data-phase="setup"/);
   match(completed, /wb-primary wb-next/);
+  match(completed, /Continue to Preparation and simulation/);
 });
 
 test('guided IUD scores the original rubric only after measurement, fresh consent and final release', () => {
@@ -169,4 +171,54 @@ test('APN guided decisions remain visible and feed the procedure grade', () => {
   act('guided-step','escalation');
   act('choice','continue');
   equal(act('choice','call').workbench.grades.escalation,'good');
+});
+
+test('authored counselling dialogue credits existing actions in order without repeating or skipping prerequisites', () => {
+  const blank = {mode:'practice', done:{}, ledger:[], rubricVersion:RUBRIC_VERSION};
+  for (const key of ['implant','iud','apn']) {
+    const {entry} = rehearsal(key);
+    equal(recordConversationActions(entry,blank,['consent']),blank);
+    const recorded = recordConversationActions(entry,blank,['history','consent','explanation']);
+    const expected = key === 'apn' ? ['explain','consent'] : ['preferences','explain','consent'];
+    deepEqual(recorded.order,expected);
+    equal(recordConversationActions(entry,recorded,['symptoms','history','consent','explanation']),recorded);
+    equal(assessAttempt(entry,recorded).completed,expected.length);
+    equal(recorded.done['check-eligibility'],undefined);
+    match(renderProcedureWorkbench(entry,recorded,'en'),/wb-done/);
+  }
+});
+
+test('IUD dialogue can stop and renew consent but cannot finish the insertion', () => {
+  const {act, attempt, entry} = rehearsal('iud',{
+    done:{hygiene:true, consent:true, 'plan-pain':true, 'check-eligibility':true, 'select-equipment':true, assessment:true},
+    workbench:{phase:'procedure',step:'supervised',pause:'requested'},
+  });
+  deepEqual(procedureDialogueChoices(entry,attempt).map(item => item.intent),['pause_stop']);
+  equal(resolveProcedureDialogue(entry,attempt,{text:'We should continue.',language:'en'}),undefined);
+  const stopped = resolveProcedureDialogue(entry,attempt,{text:'Kita berhenti dulu, Bu.',language:'id'});
+  equal(stopped.workbench.pause,'stopped');
+  equal(stopped.workbench.games['insert-iud'].progress,.5);
+  attempt.workbench = stopped.workbench;
+  deepEqual(procedureDialogueChoices(entry,attempt).map(item => item.intent),['pause_confirm']);
+  const ready = resolveProcedureDialogue(entry,attempt,{intent:'pause_confirm',language:'en'});
+  equal(ready.workbench.pause,'ready');
+  equal(attempt.done.supervised,undefined);
+  attempt.workbench = ready.workbench;
+  equal(act('mini-game','insert-iud',{command:'release'}).actionId,undefined);
+  act('mini-game','insert-iud',{progress:1,speed:.3});
+  equal(act('mini-game','insert-iud',{command:'release'}).actionId,'supervised');
+});
+
+test('back selects the step just exited and a completed phase can focus its continue button', () => {
+  const focusHistory = [];
+  const advance = {focus: () => focusHistory.push('continue')};
+  const body = {};
+  const step = id => ({dataset:{workbenchValue:id},focus:() => focusHistory.push(id)});
+  const root = {
+    querySelector: selector => ({'.wb-body':body,'.wb-next':advance})[selector] ?? null,
+    querySelectorAll: () => [step('select-equipment'),step('supervised')],
+  };
+  focusProcedureWorkbench(root,{command:'back',returnTo:'supervised',scroll:12});
+  focusProcedureWorkbench(root,{command:'complete',completed:'consent'});
+  deepEqual(focusHistory,['supervised','continue']);
 });

@@ -60,6 +60,31 @@ export function saveLocal(attempts, userId) {
   }
 }
 
+const debriefKey = (attempt, language, userId) => `ruang-periksa:debrief:${userId}:${attempt.id}:${language}`
+const knownDebriefShape = selection => selection && ['strength', 'priority'].every(key =>
+  selection[key] === null || (typeof selection[key] === 'string' && /^[a-z0-9:-]{1,80}$/.test(selection[key])))
+
+export function loadDebriefSelection(attempt, language, userId) {
+  if (!userId || !attempt?.endedAt) return null
+  try {
+    const saved = JSON.parse(globalThis.localStorage.getItem(debriefKey(attempt, language, userId)))
+    return saved?.caseId === attempt.caseId && knownDebriefShape(saved) ? {strength:saved.strength,priority:saved.priority} : null
+  } catch {
+    return null
+  }
+}
+
+export function saveDebriefSelection(attempt, language, userId, selection) {
+  if (!userId || !attempt?.endedAt || !knownDebriefShape(selection)) return false
+  try {
+    const {strength,priority} = selection
+    globalThis.localStorage.setItem(debriefKey(attempt, language, userId), JSON.stringify({caseId:attempt.caseId,strength,priority}))
+    return true
+  } catch {
+    return false
+  }
+}
+
 function time(value) {
   return value == null ? NaN : new Date(value).getTime()
 }

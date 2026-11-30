@@ -87,10 +87,21 @@ export function startDrill(deck, now = Date.now(), first) {
   return {deckId:deck.id, ids:selected, index:0, answers:{}, deadline:now+drillDuration};
 }
 
+export function pauseDrill(run, now = Date.now()) {
+  if (!run || run.finished || run.pausedMs !== undefined) return run;
+  return {...run, pausedMs:Math.max(0, run.deadline - now)};
+}
+
+export function resumeDrill(run, now = Date.now()) {
+  if (!run || run.pausedMs === undefined) return run;
+  const {pausedMs, ...active} = run;
+  return {...active, deadline:now + pausedMs};
+}
+
 export function answerDrill(run, selected, now = Date.now()) {
   const id = run.ids[run.index];
   const entry = cardById(id);
-  if (now >= run.deadline || !entry || Object.hasOwn(run.answers,id) || !Number.isInteger(selected)
+  if (run.finished || run.pausedMs !== undefined || now >= run.deadline || !entry || Object.hasOwn(run.answers,id) || !Number.isInteger(selected)
       || selected < 0 || selected >= entry.choices.length) return run;
   return {...run, answers:{...run.answers, [id]:selected}};
 }

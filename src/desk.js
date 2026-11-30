@@ -38,7 +38,7 @@ export function renderDesk({ L, labels, btn, icon, escape }, { active, last } = 
   const resume = active || last;
   const destinations = objects.map(object => ({
     ...object,
-    name: L(...object.label),
+    name: object.id === 'door' && !resume ? labels().start : L(...object.label),
     action: object.id === 'door' && !resume ? 'files' : object.action,
     extra: object.id === 'door' && resume ? ` data-id="${escape(resume.id)}"` : '',
   }));

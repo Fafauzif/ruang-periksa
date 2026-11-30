@@ -21,20 +21,20 @@ function pupilPicture(context) {
   const response = pupilResponse(state.lit, state.previous, simulation.rapd);
   const eye = side => {
     const active = side === state.lit;
-    return `<div class="exam-eye ${active ? 'exam-light-on' : ''}">
+    return `<div class="exam-eye ${active ? 'exam-light-on' : ''}" data-w-light="${side}">
       <svg viewBox="0 0 120 64" aria-hidden="true" focusable="false">
         <path d="M5 37Q32 2 63 12Q92 15 115 36Q90 58 57 57Q29 55 5 37Z" fill="#fae8d8" stroke="#a8785c" stroke-width="2"/>
         <circle cx="60" cy="35" r="22" fill="#8a674c"/>
         <circle cx="60" cy="35" r="${response.diameter}" class="exam-pupil" fill="#28211b"/>
         <circle cx="53" cy="27" r="3.5" fill="#fff1d0" opacity=".85"/>
-        ${active ? '<path d="M13 7L38 20L34 25L8 15Z" fill="#e8bd70"/>' : ''}
+        <path class="exam-beam" d="M8 10L61 25Q69 34 59 40L5 18Z"/>
       </svg>
       ${control('light-' + side, phrase(context, 'Sinari mata ', 'Illuminate ') + sideLabel(context, side).toLowerCase() + phrase(context, '', ' eye'), {
         drop: 'light-' + side, accept: 'penlight', selected: active,
       })}
     </div>`;
   };
-  return `<div class="exam-eye-pair">${eye('right')}${eye('left')}</div>`;
+  return `<div class="exam-eye-pair" data-w-eye-pair data-lit="${state.lit || ''}">${eye('right')}${eye('left')}</div>`;
 }
 
 export function scopePan(x,y,dx,dy) {
@@ -52,7 +52,7 @@ function fundusView(context) {
     <header class="exam-subheading"><h4>${phrase(context, 'Oftalmoskop langsung', 'Direct ophthalmoscope')}</h4>${instrument('ophthalmoscope')}</header>
     <div class="${state.lensWarning ? 'exam-lens-warning' : ''}">${graduatedControl(context, 'dioptres', phrase(context, 'Lensa simulasi', 'Simulated lens'), dioptres, -8, 12, 1, ' D')}</div>
     <div class="exam-fundus-layout"><figure class="exam-fundus">
-      <div class="exam-scope" ${done(context, 'fundoscopy') ? 'data-w-pan="scope-pan"' : ''} data-scope-x="${x}" data-scope-y="${y}" style="--scope-x:${x}%;--scope-y:${y}%;--scope-scale:${scale}">
+      <div class="exam-scope" ${done(context, 'fundoscopy') ? 'data-w-pan="scope-pan" data-drag-tool' : ''} data-scope-x="${x}" data-scope-y="${y}" style="--scope-x:${x}%;--scope-y:${y}%;--scope-scale:${scale}">
         ${done(context, 'fundoscopy')
           ? `<img src="/art/${plate}.webp" alt="${phrase(context, 'Ilustrasi fundus retina', 'Illustration of the retinal fundus')}" draggable="false">`
           : `<span class="exam-aperture ${done(context, 'red-reflex') ? 'exam-red-reflex' : ''}" aria-hidden="true"></span>`}
@@ -172,7 +172,7 @@ function renderHearing(context) {
       ${placement('air-right', [15, 46], '2')}
       ${placement('mastoid-left', [76, 68], '3')}
       ${placement('air-left', [85, 46], '4')}
-    </figure><div class="exam-actions">${instrument('tuning-fork')}${equipment}${Object.keys(label).map(key => placement(key)).join('')}</div></div>
+    </figure><div class="exam-actions"><div class="${state.struck && !state.lastSite ? 'exam-fork-hum' : ''}">${instrument('tuning-fork')}</div>${equipment}${Object.keys(label).map(key => placement(key)).join('')}</div></div>
     ${done(context, 'rinne') && done(context, 'weber') ? choiceBar(context, phrase(context, 'Interpretasi', 'Interpretation'),
       interpretations.map(([id, idText, enText]) => control('hearing-' + id, phrase(context, idText, enText), {selected: state.interpretation === id}))) : ''}`);
 }
@@ -181,7 +181,10 @@ function applyHearing(context, { id, source }) {
   const { state } = context;
   const profile = context.simulation.hearing ?? (context.station.id === 'cranial-hearing' ? 'conductive-left' : 'normal');
   const pattern = hearingPattern(profile);
-  if (id === 'strike') return feedback({ ...state, struck: true }, id, phrase(context, 'Garpu tala siap. Pindahkan ke titik uji.', 'The fork is vibrating. Move it to the test site.'));
+  if (id === 'strike') return {
+    ...feedback({ ...state, struck: true, lastSite:null }, id, phrase(context, 'Garpu tala bergetar. Pindahkan ke titik uji.', 'The fork is vibrating. Move it to the test site.')),
+    sound: { cue: 'tuning-fork' },
+  };
   if (id.startsWith('hearing-') && done(context, 'rinne') && done(context, 'weber')) {
     const interpretation = id.slice(8);
     const correct = interpretation === pattern.diagnosis;

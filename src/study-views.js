@@ -126,8 +126,8 @@ const courseTag = (L, escape, id) => `<span class="editorial-tag" data-track="${
 
 export function renderDecks({L,escape,btn,icon}, study, active) {
   return `<div class="study-screen">
-    <div class="study-header"><p>${L('Jawab soal singkat dan lihat alasan klinis tiap jawaban.','Answer short questions and review the clinical rationale.')}</p>
-      ${active ? btn(L('Lanjutkan latihan','Continue drill'),'drill-resume','arrow-right','class="gold"') : ''}</div>
+    <div class="study-header"><p>${active ? L('Latihan dijeda. Sisa waktu tersimpan.','Drill paused. Your remaining time is saved.') : L('Jawab soal singkat dan lihat alasan klinis tiap jawaban.','Answer short questions and review the clinical rationale.')}</p>
+      ${active ? btn(L('Lanjutkan latihan','Resume drill'),'drill-resume','arrow-right','class="gold"') : ''}</div>
     <ul class="editorial-grid editorial-decks">${decks.map(deck => {
       const previous = study.decks[deck.id];
       const bestPoints = previous?.bestPoints ?? previous?.points;
@@ -163,23 +163,27 @@ function renderMissed({L,escape},run) {
 }
 
 export function renderDrill(viewUI, run, now = Date.now()) {
-  const {L,escape,btn} = viewUI;
+  const {L,escape,btn,icon} = viewUI;
   const entry = cardById(run.ids[run.index]);
   if (!entry || now >= run.deadline || run.finished) {
     const result = drillResults(run);
     const deck = deckById(run.deckId);
+    const expired = result.answered < result.total && (run.expired ?? Boolean(entry && now >= run.deadline));
+    const perfect = result.total > 0 && result.points === result.total;
     return `<div class="study-screen">
-      <div class="study-header drill-results"><div><h3>${escape(deck ? title(L,deck.title) : L('Latihan kilat','Flash-drills'))}</h3>
+      <div class="study-header drill-results"><div><h3>${escape(deck ? title(L,deck.title) : L('Latihan kilat','Flash drills'))}</h3>
         <p>${result.answered} / ${result.total} ${L('kartu dijawab','cards answered')}</p></div>
         <p class="study-clock numerals">${result.points} / ${result.total}</p></div>
-      <div class="study-actions drill-actions">${btn(L('Kembali ke daftar','Back to decks'),'drill-back','arrow-left','class="paper-control"')}${btn(L('Ulangi set','Repeat deck'),'deck','repeat-2',`class="gold" data-id="${escape(run.deckId)}"`)}</div>
+      ${expired ? `<div class="drill-outcome" data-tone="expired" role="status">${icon('clock')}<div><strong>${L('Waktu habis','Time’s up')}</strong><p>${L('Tinjau kembali jawaban dan soal yang terlewat.','Review your answers and any cards you missed.')}</p></div></div>` : ''}
+      ${perfect ? `<div class="drill-outcome" data-tone="perfect" role="status">${icon('star')}<div><strong>${L('Semua jawaban tepat','Every answer correct')}</strong><p>${L('Skor penuh untuk set ini.','You earned the full score on this deck.')}</p></div></div>` : ''}
+      <div class="study-actions drill-actions">${btn(L('Daftar set','Deck list'),'drill-back','arrow-left','class="paper-control"')}${btn(L('Ulangi set','Repeat deck'),'deck','repeat-2',`class="gold" data-id="${escape(run.deckId)}"`)}</div>
       ${renderMissed(viewUI,run)}
     </div>`;
   }
   const selected = run.answers[entry.id];
   const artLabel = entry.imageAlt ?? drillArtLabels[entry.image] ?? ['Ilustrasi untuk pertanyaan ini','Illustration for this question'];
   return `<div class="study-screen"><div class="study-header">
-    ${btn(L('Kembali ke daftar','Back to decks'),'drill-back','arrow-left','type="button" class="plain drill-back"')}
+    ${btn(L('Daftar set','Deck list'),'drill-back','arrow-left','type="button" class="plain drill-back"')}
     <p>${L('Kartu','Card')} ${run.index + 1} / ${run.ids.length}</p>${timer(L,run.deadline-now,'drill')}
     </div>
     <progress value="${Object.keys(run.answers).length}" max="${run.ids.length}" aria-label="${L('Kartu dijawab','Cards answered')}"></progress>
@@ -187,9 +191,9 @@ export function renderDrill(viewUI, run, now = Date.now()) {
     <h3>${escape(title(L,entry.question))}</h3>
     <div class="answer-options">${entry.choices.map((choice,index) => btn(title(L,choice),'drill-answer',selected !== undefined && index===entry.answer ? 'check' : null,
       `class="paper-control" data-id="${index}" ${selected === undefined ? '' : `disabled data-choice="${index===entry.answer ? 'correct' : index===selected ? 'incorrect' : 'other'}"`}`)).join('')}</div>
-    ${selected !== undefined ? `<section class="study-paper"><h3>${selected===entry.answer ? L('Tepat','Correct') : L('Perhatikan temuan ini','Review the finding')}</h3><p>${escape(title(L,entry.rationale))}</p>
+    ${selected !== undefined ? `<div class="drill-feedback"><section class="study-paper"><h3 id="drill-feedback-title" tabindex="-1">${selected===entry.answer ? L('Tepat','Correct') : L('Perhatikan temuan ini','Review the finding')}</h3><p>${escape(title(L,entry.rationale))}</p>
       <a href="${escape(entry.source)}" target="_blank" rel="noopener noreferrer">${L('Rujukan','Reference')}</a></section>
-      <div class="study-actions">${btn(run.index === run.ids.length-1 ? L('Lihat skor','See score') : L('Kartu berikutnya','Next card'),'drill-next','arrow-right','class="gold"')}</div>` : ''}</div>`;
+      <div class="study-actions">${btn(run.index === run.ids.length-1 ? L('Lihat skor','See score') : L('Kartu berikutnya','Next card'),'drill-next','arrow-right','class="gold"')}</div></div>` : ''}</div>`;
 }
 
 export function renderReadiness({L, field, escape, btn, icon}, stats, study, now = Date.now()) {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cases, caseById } from '../src/cases.js';
-import { createCircuit, normalizeCircuit, enterCircuitStation, circuitRemaining, completeCircuitStation, nextCircuitStation, abandonCircuit, circuitReport, readingDuration } from '../src/circuit.js';
+import { createCircuit, normalizeCircuit, pauseCircuitReading, resumeCircuitReading, enterCircuitStation, circuitRemaining, completeCircuitStation, nextCircuitStation, abandonCircuit, circuitReport, readingDuration } from '../src/circuit.js';
 
 const startAt = 4_000_000;
 function create(track, count) {
@@ -73,4 +73,24 @@ test('a circuit can be abandoned during reading, during an exam, or between stat
   const interval = completeCircuitStation(exam,submitted,startAt+7_000);
   assert.deepEqual(abandonCircuit(interval,[submitted],exam.id),{active:null});
   assert.equal(abandonCircuit({...interval,phase:'finished'},[],exam.id),null);
+});
+
+test('closing a door brief freezes its reading time across reload until the learner returns', () => {
+  const circuit = create('mixed',3);
+  const closed = pauseCircuitReading(circuit,startAt + 17_000);
+  assert.equal(circuitRemaining(closed,startAt + 97_000),43_000);
+  assert.equal(enterCircuitStation(closed,startAt+97_000),closed);
+  const restored = normalizeCircuit(JSON.parse(JSON.stringify(closed)));
+  assert.deepEqual(restored,closed);
+  assert.equal(normalizeCircuit({...closed,readingPausedAt:startAt-1}),null);
+  const reopened = resumeCircuitReading(restored,startAt+130_000);
+  assert.equal(reopened.readingPausedAt,undefined);
+  assert.equal(circuitRemaining(reopened,startAt+130_000),43_000);
+  const entered = enterCircuitStation(reopened,startAt+131_000);
+  assert.equal(entered.since,startAt+131_000);
+  assert.equal(circuitRemaining(entered,startAt+131_000),420_000);
+
+  const overdue = pauseCircuitReading(circuit,startAt+66_000);
+  const resumed = resumeCircuitReading(overdue,startAt+800_000);
+  assert.equal(enterCircuitStation(resumed,startAt+800_000).since,startAt+800_000);
 });

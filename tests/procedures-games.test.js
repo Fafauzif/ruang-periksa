@@ -47,7 +47,7 @@ test('rod confirmation requires both ends after implant insertion', () => {
   const palpate = game('implant', 'verify-placement');
   palpate.input({ command: 'palpate-near' });
   equal(palpate.input({ command: 'verify' }).completed, false);
-  palpate.input({ command: 'palpate-far' });
+  match(palpate.input({ command: 'palpate-far' }).feedback[1], /felt both ends/i);
   equal(palpate.input({ command: 'verify' }).completed, true);
 });
 
@@ -141,4 +141,34 @@ test('stage markup includes illustrated canvas, bilingual controls and accessibl
   match(html, /aria-valuetext="0 cm"/);
   match(html, /data-pg-command="measure"/);
   match(renderMiniGameStage('implant', {}, 'mark-site', 'id'), /epikondilus/iu);
+});
+
+test('a sounding stroke cannot use the fundal reading outside the trainer canal', () => {
+  const offCanal = miniGameGestureInput('sound-uterus', [
+    {x:470,y:460}, {x:741,y:328}, {x:512,y:155},
+  ], {}, 900);
+  equal(offCanal.resistance,true);
+  equal(updateMiniGame('iud',{},'sound-uterus',offCanal).grade,'retry');
+});
+
+test('tactile stages preserve keyboard access without one-click advancement or injection', () => {
+  const trocar = renderMiniGameStage('implant',{},'trocar-insert','en');
+  match(trocar,/data-pg-tent/);
+  match(trocar,/pg-ranger-progress/);
+  ok(!trocar.includes('data-pg-command="advance"'));
+  const syringing = renderMiniGameStage('implant',{games:{antisepsis:{dry:true}}},'antisepsis','en');
+  match(syringing,/data-pg-wheal/);
+  match(syringing,/pg-ranger-plunger/);
+  ok(!syringing.includes('data-pg-command="inject"'));
+  const insertion = renderMiniGameStage('iud',{pause:'ready',games:{'insert-iud':{progress:1}}},'insert-iud','en');
+  match(insertion,/pg-release-trigger.*data-pg-command="release"/);
+});
+
+test('newborn breathing check is graded after three observed chest rises', () => {
+  const care = game('apn','newborn-warm-dry',{games:{'newborn-warm-dry':{freshTowel:true,areas:['head','body','legs']}}});
+  care.input({command:'breath-count'});
+  care.input({command:'breath-count'});
+  equal(care.input({command:'skin-to-skin'}).completed,false);
+  care.input({command:'breath-count'});
+  equal(care.input({command:'skin-to-skin'}).completed,true);
 });

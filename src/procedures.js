@@ -115,10 +115,44 @@ const pauseLines = {
   ready: label('Saya sudah lebih nyaman. Saya bersedia melanjutkan.', 'I’m more comfortable now. I’m happy to continue.'),
 };
 
+const dialoguePauseActions = {
+  requested: {
+    intent: 'pause_stop', command: 'stop',
+    id: 'Kita berhenti dulu, Bu.', en: 'We’ll stop for a moment.',
+  },
+  stopped: {
+    intent: 'pause_confirm', command: 'confirm',
+    id: 'Apakah Ibu sudah lebih nyaman dan ingin melanjutkan?',
+    en: 'Are you more comfortable, and would you like to resume?',
+  },
+};
+
+function pauseDialogueAction(entry, attempt) {
+  return stationKey(entry) === 'iud' && !attempt.endedAt && !attempt.done?.supervised
+    ? dialoguePauseActions[attempt.workbench?.pause] : undefined;
+}
+
+export function procedureDialogueChoices(entry, attempt) {
+  const choice = pauseDialogueAction(entry, attempt);
+  return choice ? [choice] : [];
+}
+
+export function resolveProcedureDialogue(entry, attempt, {text, intent, language}) {
+  const choice = pauseDialogueAction(entry, attempt);
+  if (!choice) return undefined;
+  const normalize = (value = '') => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  if (intent !== choice.intent && ![choice.id, choice.en].some(line => normalize(line) === normalize(text))) return undefined;
+  const state = taskState(entry, attempt);
+  const row = entry.groups.flatMap(group => group.actions).find(action => action.id === 'supervised');
+  if (!row || unmetRequirements(attempt, row).length) return undefined;
+  const outcome = transitionPause(trace(state, 'pause', choice.command), choice.command, row);
+  return {workbench: outcome.workbench, text: languageText(language, outcome.patientLine)};
+}
+
 export function procedurePatientOverride(entry, attempt, topicIds, language) {
   const stage = attempt.workbench?.pause;
-  if ((entry.stationId || entry.id) !== 'iud' || !['requested', 'stopped'].includes(stage)) return undefined;
-  if (!(topicIds || []).some(id => ['consent', 'pain', 'concerns'].includes(id))) return undefined;
+  if (!pauseDialogueAction(entry, attempt)) return undefined;
+  if (topicIds?.length && !topicIds.some(id => ['consent', 'pain', 'pain_plan', 'concerns'].includes(id))) return undefined;
   return languageText(language, pauseLines[stage]);
 }
 
@@ -309,19 +343,21 @@ export function updateProcedureWorkbench(entry, attempt, command, value, dragged
     }, label('Alat dikembalikan. Pilih tempat untuk memasangnya kembali.', 'Tool returned. Choose a destination to place it again.'));
   }
   if (command === 'place') {
+    const zone = typeof value === 'object' ? value?.zone : value;
+    const slot = typeof value === 'object' ? value?.slot : '';
     const tool = draggedTool || state.selected;
-    if (!tool) return reply(state, label('Pilih alat dahulu, lalu pilih tempatnya.', 'Select a tool, then choose its destination.'), { attention: true });
-    if (!task.tools.includes(tool) || placed[tool] || !Object.values(task.goals).includes(value)) return null;
-    if (task.goals[tool] !== value) {
+    if (!tool) return reply(state, label('Pilih alat dahulu, lalu pilih tempatnya.', 'Select a tool, then choose its destination.'), {attention: true});
+    if (!task.tools.includes(tool) || placed[tool] || !Object.values(task.goals).includes(zone)) return null;
+    if (task.goals[tool] !== zone || (slot && slot !== tool)) {
       const note = task.goals[tool]
-        ? label('Alat ini tidak sesuai untuk area tersebut. Coba tempat lain.', 'That tool does not belong in this area. Try another destination.')
+        ? label('Cari siluet yang cocok dengan alat ini.', 'Find the silhouette that matches this tool.')
         : label('Kit ini untuk stasiun lain. Pilih alat yang sesuai dengan kasus.', 'This kit is for another station. Select equipment for this case.');
-      return reply({ ...trace(state, 'retry', tool, value), selected: tool }, note, { attention: true });
+      return reply({...trace(state, 'retry', tool, zone), selected: tool}, note, {attention: true});
     }
     return reply({
-      ...trace(state, 'placed', tool, value), selected: '',
-      placed: { ...state.placed, [row.id]: { ...placed, [tool]: value } },
-    }, label('Alat sudah ditempatkan.', 'The tool is in place.'));
+      ...trace(state, 'placed', tool, zone), selected: '',
+      placed: {...state.placed, [row.id]: {...placed, [tool]: zone}},
+    }, label('Alat sudah ditempatkan.', 'The tool is in place.'), {sound: 'step-ok'});
   }
   if (command === 'complete' && trayReady(task.goals, placed)) {
     return credit(gradeActivity(state,row),row);
@@ -338,34 +374,49 @@ function toolName(tool, language) {
 }
 
 function renderTray(task, placed, state, entry, language, icon) {
+  const L = (id,en) => languageText(language,label(id,en));
   const zoneIds = [...new Set(Object.values(task.goals))];
   const tools = task.tools.filter(tool => !placed[tool]);
   const complete = trayReady(task.goals, placed);
-  return `<p class="wb-cue">${safe(languageText(language, task.cue))}</p>
-    <div class="wb-tray-table" data-tray-case="${safe(stationKey(entry))}"><div class="wb-tools" role="group" aria-label="${languageText(language, label('Alat', 'Tools'))}">
-      ${tools.map(tool => control('tool', tool, (procedureToolArt(tool,language,stationKey(entry)) || icon(equipment[tool].icon)) + `<span>${toolName(tool, language)}</span>`,
-        `class="wb-tool" data-wb-drag aria-pressed="${state.selected === tool}"`)).join('')}
-    </div>
-    <div class="wb-zones" role="group" aria-label="${languageText(language, label('Tempat alat', 'Equipment areas'))}">
+  const recent = state.trace.at(-1);
+  const settled = tool => recent?.step === state.step && recent?.id === tool ? recent.kind : '';
+  return `<p class="wb-cue">${safe(languageText(language,task.cue))}</p>
+    <div class="wb-tray-table" data-tray-case="${safe(stationKey(entry))}">
+      <div class="wb-tools" role="group" aria-label="${L('Alat yang tersedia','Available equipment')}" ${complete ? 'hidden' : ''}>
+        ${tools.map(tool => control('tool', tool, `<span class="wb-tool-grip">${procedureToolArt(tool,{handle:true})}</span><span>${toolName(tool,language)}</span>`,
+          `class="wb-tool" data-wb-drag data-tool-feedback="${settled(tool)}" aria-pressed="${state.selected === tool}"`)).join('')}
+      </div>
+      <div class="wb-zones" role="group" aria-label="${L('Tempat alat','Equipment destinations')}">
       ${zoneIds.map(zone => {
-        const contents = Object.keys(placed).filter(tool => placed[tool] === zone);
-        const title = languageText(language, zones[zone]);
-        const list = contents.map(tool => {
-          const remove = languageText(language, label('Kembalikan', 'Remove')) + ' ' + languageText(language, equipment[tool].name);
-          return control('remove', tool, `${procedureToolArt(tool,language,stationKey(entry)) || icon(equipment[tool].icon)}<span>${toolName(tool, language)}</span>${icon('minus')}`,
-            `class="wb-placed" aria-label="${safe(remove)}" title="${safe(remove)}"`);
-        }).join('');
-        return `<div class="wb-zone" data-drop-zone="${zone}">
-          ${control('place', zone, `${icon('archive')}<strong>${safe(title)}</strong>`, 'class="wb-zone-target"')}
-          ${list}
+        const title = safe(languageText(language,zones[zone]));
+        return `<div class="wb-zone" data-tray-zone="${zone}">
+          ${control('place',zone,`<strong>${title}</strong>`,'class="wb-zone-target"')}
+          <div class="wb-slots">${Object.keys(task.goals).filter(tool => task.goals[tool] === zone).map(tool => {
+            if (placed[tool] === zone) {
+              const remove = `${L('Kembalikan','Remove')} ${toolName(tool,language)}`;
+              return control('remove',tool,`${procedureToolArt(tool)}<span>${toolName(tool,language)}</span>${icon('minus')}`,
+                `class="wb-placed" data-tool-feedback="${settled(tool)}" aria-label="${remove}" title="${remove}"`);
+            }
+            return control('place',zone,`${procedureToolArt(tool)}<span>${toolName(tool,language)}</span>`,
+              `class="wb-slot" data-drop-zone="${zone}" data-drop-tool="${tool}" aria-label="${L('Tempat untuk','Place for')} ${toolName(tool,language)}"`);
+          }).join('')}</div>
         </div>`;
       }).join('')}
-    </div>
-    </div>${control('complete', '', icon('check') + safe(languageText(language,task.complete)), `class="wb-primary" ${complete ? '' : 'disabled'}`)}`;
+      </div>
+    </div>${control('complete','',icon('check') + safe(languageText(language,task.complete)),`class="wb-primary" ${complete ? '' : 'disabled'}`)}`;
 }
 
-function renderDecisions(choices,language) {
-  return `<div class="wb-decisions">${choices.map(choice => control('choice',choice.id,safe(languageText(language,choice.text)),'class="wb-choice"')).join('')}</div>`;
+const decisionArt = {
+  trainer: 'proc-tool-implant-applicator', solo: 'proc-tool-instructions', privacy: 'proc-tool-warm-towel',
+  alone: 'proc-tool-instructions', call: 'proc-tool-maternal-kit', continue: 'proc-tool-instructions',
+};
+
+function renderDecisions(choices, language, useCards = false) {
+  return `<div class="wb-decisions${useCards ? ' wb-decision-cards' : ''}">${choices.map(choice => {
+    const image = decisionArt[choice.id];
+    const art = useCards && image ? `<img src="/art/${image}.webp" alt="" width="320" height="320" decoding="async" draggable="false">` : '';
+    return control('choice',choice.id,`${art}<span>${safe(languageText(language,choice.text))}</span>`,'class="wb-choice"');
+  }).join('')}</div>`;
 }
 
 function renderActivity(entry, row, state, stage, language, icon) {
@@ -387,7 +438,7 @@ function renderActivity(entry, row, state, stage, language, icon) {
   } else if (task) {
     const choices = task.kind === 'pause' ? pauseChoices[state.pause] || pauseChoices[''] : task.choices;
     content = `<p class="wb-cue">${safe(languageText(language,task.kind === 'pause' && state.pause ? pauseLines[state.pause] : task.cue))}</p>
-      ${renderDecisions(choices,language)}`;
+      ${renderDecisions(choices,language,task.kind === 'decision')}`;
   } else {
     content = `<p class="wb-cue">${languageText(language,label('Tanyakan kenyamanan Ibu Nisa setelah simulasi dan catat jawabannya.', 'Check Ibu Nisa’s comfort after the simulation and record her reply.'))}</p>
       ${control('guided-finish',row.id,icon('check') + languageText(language,label('Periksa kenyamanan pasien','Check the patient’s comfort')),'class="wb-primary"')}`;
@@ -437,6 +488,7 @@ export function renderProcedureWorkbench(entry, attempt, language = 'id', icon =
   const stage=activeStageFor(entry,state,row);
   const next = groups[groups.indexOf(group) + 1];
   const readyToAdvance = next && group.actions.every(action => attempt.done?.[action.id]);
+  const advanceLabel = next && (language === 'en' ? 'Continue to ' : 'Lanjut ke ') + field(next, 'title', language);
   const allRows = groups.flatMap(phase => phase.actions);
   const nav = groups.map((phase, index) => {
     const completed = phase.actions.filter(action => attempt.done?.[action.id]).length;
@@ -471,12 +523,13 @@ export function renderProcedureWorkbench(entry, attempt, language = 'id', icon =
     <div class="wb-body">
       ${completed ? renderProcedureScorecard({language,score,icon}) : row ? renderActivity(entry,row,state,stage,language,icon)
         : `<ol class="wb-steps">${group.actions.map(action => renderStep(entry,action,attempt,allRows,language,icon)).join('')}</ol>
-          ${readyToAdvance ? control('phase',next.id,safe(field(next,'title',language)) + icon('arrow-right'),'class="wb-primary wb-next"') : ''}`}
+          ${readyToAdvance ? control('phase',next.id,safe(advanceLabel) + icon('arrow-right'),'class="wb-primary wb-next"') : ''}`}
     </div>
   </section>`;
 }
 
 const workbenchBindings = new WeakMap();
+const trayTouchClicks = new WeakMap();
 
 export function bindProcedureWorkbench(root, entry, attempt, language, onChange) {
   if (!root) return;
@@ -496,15 +549,17 @@ export function bindProcedureWorkbench(root, entry, attempt, language, onChange)
     frame.after(announcer);
   }
   function select(command, value, item = '', keyboard = false, miniFocus) {
+    const valueForFocus = typeof value === 'object' ? value?.zone : value;
     const outcome = updateProcedureWorkbench(entry,attempt,command === 'step' ? 'guided-step' : command,value,item);
     if (!outcome) return;
     const nextPhase = outcome.workbench.phase || workbench.dataset.phase;
     const transitioning = nextPhase !== workbench.dataset.phase || outcome.workbench.step !== workbench.dataset.activity;
     const scroll = transitioning ? 0 : workbench.querySelector('.wb-body')?.scrollTop || 0;
+    const returnTo = command === 'back' ? workbench.dataset.activity : '';
     onChange({
       ...outcome,
       patientLine: outcome.patientLine ? languageText(language, outcome.patientLine) : undefined,
-      focus: {command,value,keyboard,scroll,miniFocus},
+      focus: {command,value:valueForFocus,keyboard,scroll,miniFocus,returnTo,completed:outcome.actionId},
     });
     announcer.textContent = outcome.workbench.note?.length ? languageText(language,outcome.workbench.note) : '';
     const next = frame.querySelector('[data-workbench]') || workbench;
@@ -515,14 +570,38 @@ export function bindProcedureWorkbench(root, entry, attempt, language, onChange)
       next.querySelector('.wb-body')?.classList.add('wb-entered');
     }
   }
+  // A second, independent touch can land while the drag ghost settles.
+  // Confirm a stationary release on the enabled CTA even when the browser drops its click.
+  let trayTap;
+  frame.addEventListener('pointerdown', event => {
+    if (!event.isPrimary) return;
+    trayTouchClicks.delete(frame);
+    const button = event.target.closest('[data-workbench-command="complete"]:enabled');
+    trayTap = event.pointerType === 'touch' && button ? {button,id:event.pointerId,x:event.clientX,y:event.clientY} : null;
+  },{...options,capture:true});
+  frame.addEventListener('pointercancel',() => { trayTap = null; },options);
+  frame.addEventListener('pointerup',event => {
+    const tap = trayTap;
+    trayTap = null;
+    if (!tap || tap.id !== event.pointerId || !tap.button.contains(event.target) || Math.hypot(tap.x-event.clientX,tap.y-event.clientY) > 8) return;
+    trayTouchClicks.set(frame,{x:event.clientX,y:event.clientY,until:performance.now()+320});
+    select('complete','');
+  },options);
+  frame.addEventListener('click',event => {
+    const touch = trayTouchClicks.get(frame);
+    if (!touch || !event.detail || performance.now() >= touch.until || Math.hypot(touch.x-event.clientX,touch.y-event.clientY) > 18) return;
+    trayTouchClicks.delete(frame);
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  },{...options,capture:true});
   workbench.addEventListener('click', event => {
     const button = event.target.closest('[data-workbench-command]');
     if (button) {
-      select(button.dataset.workbenchCommand, button.dataset.workbenchValue, '', event.detail === 0);
+      const command = button.dataset.workbenchCommand;
+      const value = button.dataset.dropTool ? {zone:button.dataset.dropZone,slot:button.dataset.dropTool} : button.dataset.workbenchValue;
+      select(command,value,'',event.detail === 0);
       return;
     }
-    const zone = event.target.closest('[data-drop-zone]');
-    if (zone) select('place', zone.dataset.dropZone);
   }, options);
   bindMiniGameStage(workbench,{signal:binding.signal,workbench:taskState(entry,attempt),onInput(stepId,input,focus) {
     select('mini-game',stepId,input,Boolean(focus?.keyboard),focus);
@@ -531,12 +610,14 @@ export function bindProcedureWorkbench(root, entry, attempt, language, onChange)
     signal:binding.signal,
     sourceSelector:'[data-wb-drag]',
     highlightClass:'wb-drop-ready',
+    ghost:tool => tool.querySelector('.wb-tool-art')?.src,
+    accept: (tool,slot) => tool.dataset.workbenchValue === slot.dataset.dropTool,
     targetAt(node) {
       const zone=node?.closest('[data-drop-zone]');
       if (zone && workbench.contains(zone)) return zone;
     },
     drop(tool,zone) {
-      if (zone) select('place',zone.dataset.dropZone,tool.dataset.workbenchValue);
+      if (zone) select('place',{zone:zone.dataset.dropZone,slot:zone.dataset.dropTool},tool.dataset.workbenchValue);
     },
   });
 }
@@ -545,6 +626,13 @@ export function focusProcedureWorkbench(root, target) {
   if (!root || !target) return;
   const body = root.querySelector('.wb-body');
   if (body) body.scrollTop = target.scroll ?? 0;
+  const exited = target.returnTo && [...root.querySelectorAll('[data-workbench-command="step"]')].find(
+    control => control.dataset.workbenchValue === target.returnTo);
+  const advance = target.completed && root.querySelector('.wb-next');
+  if (exited || advance) {
+    (exited || advance).focus();
+    return;
+  }
   const pauseButton=root.querySelector('[data-procedure-pause] .wb-choice');
   if (pauseButton && ['mini-game','choice','step'].includes(target.command)) {pauseButton.focus(); return;}
   if (target.miniFocus && focusMiniGameStage(root,target.miniFocus)) return;
