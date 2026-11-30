@@ -40,3 +40,17 @@ The 1672 × 941 desk painting keeps the original teal wall, sunlit corridor, fro
 | `thumb-{cranial-pupils,motor-sensory,hearing-balance,labour,obgyn-safety}.webp` | Five flash-drill covers showing an ophthalmic close-up, tendon hammer, tuning fork and ear cast, fetal teaching model, and antenatal equipment. |
 | `thumb-circuit-{neuro,obgyn,mixed}.webp` | Three circuit covers showing a neurology bay, antenatal room and teaching-hospital reception. |
 | `thumb-lab-{labour,uterus}.webp` | Two illustrated atlas covers for the fetal position and uterine anatomy labs. |
+
+## Version 4.2 procedure workbench
+
+Kak Bidan is an original fictional midwife for Ruang Periksa. Her teal embroidered scrub jacket and expressions were painted with GPT Image using the existing Ruang Periksa portraits to reference the watercolor palette and paper grain. The poses share a transparent 400 × 400 canvas.
+
+| GPT Image assets in `public/art/` | Use |
+| --- | --- |
+| `mentor-{guide,cheer,caution,celebrate}.webp` | A pointing guide, encouraging smile, open-hand pause cue, and celebration for the procedure scorecard. |
+| `proc-stage-{arm,iud,apn}.webp` | Three 1120 × 700 watercolor tabletops showing an upper-arm training model, a sagittal uterus trainer, and a newborn manikin on a drying mat beside an idle scale and cord clamp. |
+| `proc-tool-{marker,antiseptic-swab,syringe,implant-applicator,adhesive-strip,sterile-gauze,kit,instructions}.webp` | Transparent props for the implant workbench and shared preparation tray. |
+| `proc-tool-{speculum,tenaculum,uterine-sound,iud-inserter,scissors}.webp` | Transparent gynaecology instruments. The sound and inserter have upright tips, while the scissors face left to line up with the thread guide. |
+| `proc-tool-{warm-towel,suction-bulb,cord-clamp,baby-blanket,maternal-kit,newborn-kit}.webp` | Transparent props for equipment sorting and newborn care. |
+
+The sprites use a common 320 × 320 canvas. The stage images fill a 960 × 600 SVG coordinate space. The application draws measurement labels, targets and instrument guides over the painted trainers. Reference materials for those landmarks and activities include [Nexplanon prescribing information](https://www.dailymed.nlm.nih.gov/dailymed/fda/fdaDrugXsl.cfm?setid=487f8a62-e142-457c-97cc-2e398fde7594&type=display), [Paragard prescribing information](https://dailymed.nlm.nih.gov/dailymed/downloadpdffile.cfm?setId=3c420b53-c95e-46af-aebd-73741be58391), and [WHO Essential Newborn Care](https://www.who.int/teams/maternal-newborn-child-adolescent-health-and-ageing/newborn-health/essential-newborn-care).

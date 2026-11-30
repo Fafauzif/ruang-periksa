@@ -1,5 +1,10 @@
 import { bindExamDrag } from './exam-gestures.js';
 import { playCue } from './effects.js';
+import {
+  activeProcedureStage, bindMiniGameStage, computeProcedureStars, focusMiniGameStage,
+  mentorStateFor, procedureStages, renderMiniGameStage, updateMiniGame,
+} from './procedures-games.js';
+import { procedureToolArt, renderProcedureGuide, renderProcedureScorecard } from './procedure-frame.js';
 
 const languageText = (language, values) => values[language === 'en' ? 1 : 0];
 const field = (entry, key, language) => (language === 'en' ? entry[key + 'En'] : '') || entry[key];
@@ -7,6 +12,7 @@ const safe = (value = '') => String(value).replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[char]));
 const label = (id, en) => [id, en];
+const stationKey = entry => entry.stationId || entry.id;
 
 const equipment = {
   implant: { name: label('Kit implan latihan', 'Training implant kit'), icon: 'package' },
@@ -133,10 +139,24 @@ const pauseChoices = {
   ],
 };
 
-function taskState(attempt) {
+function taskState(entry,attempt) {
+  const saved = attempt.workbench || {};
+  const iud = stationKey(entry) === 'iud';
+  const priorAssessment = iud && attempt.done?.assessment && !Number.isFinite(saved.soundedCm);
+  const priorPause = priorAssessment && !attempt.done.supervised && ['requested','stopped','ready'].includes(saved.pause)
+    && !saved.games?.['insert-iud'];
   return {
-    phase: '', step: '', selected: '', placed: {}, pause: '', note: null, attention: false, trace: [],
-    ...attempt.workbench,
+    phase:'', step:'', selected:'', pause:'', note:null, attention:false,
+    ...saved,
+    placed:saved.placed && typeof saved.placed === 'object' ? saved.placed : {},
+    trace:Array.isArray(saved.trace) ? saved.trace : [],
+    // A completed v4.1 assessment used this same fixed 7 cm manikin.
+    ...(priorAssessment ? {soundedCm:7} : {}),
+    // Older saves enter this pause only after the manikin demonstration has started.
+    ...(priorPause ? {
+      games:{...saved.games,'set-flange':{folded:true,flangeCm:7,locked:true},'insert-iud':{progress:.5}},
+      grades:{...saved.grades,'set-flange':'good'},
+    } : {}),
   };
 }
 
@@ -156,6 +176,15 @@ function unmetRequirements(attempt, row) {
     && (attempt.mode !== 'drill' || attempt.target?.includes(id)));
 }
 
+function guidedRequirements(entry, attempt, row) {
+  const required=unmetRequirements(attempt,row);
+  if (stationKey(entry) === 'iud' && row.id === 'assessment' && attempt.mode !== 'drill') {
+    const preparations=['check-eligibility','plan-pain','select-equipment'];
+    return [...required,...preparations.filter(id => !attempt.done?.[id])];
+  }
+  return required;
+}
+
 function requirementNote(rows, required) {
   const steps = required.map(id => rows.find(row => row.id === id)).filter(Boolean);
   return label(
@@ -164,10 +193,11 @@ function requirementNote(rows, required) {
   );
 }
 
-const reply = (state, note, { attention = false, actionId, patientLine } = {}) => ({
+const reply = (state, note, {attention = false, actionId, patientLine, sound} = {}) => ({
   workbench: { ...state, note, attention },
   actionId,
   patientLine,
+  ...(sound ? {sound} : {}),
 });
 
 function trace(state, kind, id, destination) {
@@ -181,8 +211,34 @@ function trayReady(goals, placed) {
   return Object.entries(goals).every(([tool, zone]) => placed[tool] === zone);
 }
 
-function credit(state, row) {
-  return reply({ ...state, step: '', selected: '' }, [row.observation ?? row.response, row.observationEn ?? row.responseEn ?? row.observation ?? row.response], { actionId: row.id });
+function credit(state, row, sound = 'step-ok') {
+  return reply({ ...state, step:'', selected:'' }, [row.observation ?? row.response, row.observationEn ?? row.responseEn ?? row.observation ?? row.response], {actionId:row.id,sound});
+}
+
+function gradeActivity(state, row) {
+  const retried=state.trace.some(event => event.step === row.id && event.kind === 'retry');
+  return {...state, grades:{...state.grades,[row.id]:retried ? 'good' : 'perfect'}};
+}
+
+function activeStageFor(entry, state, row) {
+  return row && activeProcedureStage(stationKey(entry),state,row.id);
+}
+
+function passGuidedStage(entry, attempt, row, state, stepId, input) {
+  const stage=activeStageFor(entry,state,row);
+  if (!stage || stage.id !== stepId || !input || typeof input !== 'object' || guidedRequirements(entry,attempt,row).length) return null;
+  if (stationKey(entry) === 'iud' && row.id === 'supervised' && ['requested','stopped'].includes(state.pause)) return null;
+  const result=updateMiniGame(stationKey(entry),state,stepId,input);
+  if (!result) return null;
+  const next=result.workbench;
+  if (result.pauseRequested && stepId === 'insert-iud' && !state.pause) {
+    return {...transitionPause(trace(next,'pause','request'),'request',row),sound:'gentle-warn'};
+  }
+  if (result.completed && stage.commit !== false) {
+    if (stepId === 'insert-iud' && state.pause !== 'ready') return null;
+    return credit(next,row,result.sound || 'step-ok');
+  }
+  return reply(next,result.feedback?.length ? result.feedback : null,{attention:result.grade === 'retry',sound:result.sound});
 }
 
 function transitionPause(state, command, row) {
@@ -201,38 +257,44 @@ function transitionPause(state, command, row) {
 
 export function updateProcedureWorkbench(entry, attempt, command, value, draggedTool = '') {
   if (entry.kind !== 'procedure' || attempt.endedAt) return null;
-  const state = taskState(attempt);
+  const state = taskState(entry,attempt);
   const groups = rehearsalGroups(entry, attempt);
   const rows = groups.flatMap(group => group.actions);
   if (command === 'phase') {
     if (!groups.some(group => group.id === value)) return null;
     return reply({ ...state, phase: value, step: '', selected: '' }, null);
   }
-  if (command === 'step') {
+  if (command === 'step' || command === 'guided-step') {
     const row = rows.find(action => action.id === value);
     if (!row || attempt.done?.[row.id]) return null;
-    const required = unmetRequirements(attempt, row);
+    const guided = command === 'guided-step';
+    const required = guided ? guidedRequirements(entry,attempt,row) : unmetRequirements(attempt,row);
     if (required.length) return reply(state, requirementNote(rows, required), { attention: true });
     const phase = groups.find(group => group.actions.includes(row)).id;
     const task = stationActivities(entry)[row.id];
-    if (task) return reply({ ...state, phase, step: row.id, selected: '' }, null);
+    if (task || (guided && activeStageFor(entry,state,row))) return reply({ ...state, phase, step: row.id, selected: '' }, null);
     return credit({ ...state, phase }, row);
   }
   const row = rows.find(action => action.id === state.step);
   const task = stationActivities(entry)[state.step];
-  if (!row || !task || attempt.done?.[row.id] || unmetRequirements(attempt, row).length) return null;
+  if (!row || attempt.done?.[row.id] || unmetRequirements(attempt,row).length) return null;
+  if (command === 'mini-game') return passGuidedStage(entry,attempt,row,state,value,draggedTool);
+  if (command === 'guided-finish') {
+    if (stationKey(entry) === 'iud' && row.id === 'check-comfort' && ['good','perfect'].includes(state.grades?.['trim-threads'])) return credit(state,row);
+    return null;
+  }
   if (command === 'back') return reply({ ...state, step: '', selected: '' }, null);
-  if (command === 'choice' && task.kind === 'pause') {
+  if (command === 'choice' && task?.kind === 'pause') {
     if (!pauseChoices[state.pause]?.some(choice => choice.id === value)) return null;
     return transitionPause(trace(state, 'pause', value), value, row);
   }
-  if (command === 'choice' && task.kind === 'decision') {
+  if (command === 'choice' && task?.kind === 'decision') {
     const choice = task.choices.find(option => option.id === value);
     if (!choice) return null;
     const noted = trace(state, choice.complete ? 'decision' : 'retry', value);
-    return choice.complete ? credit(noted, row) : reply(noted, choice.note, { attention: true });
+    return choice.complete ? credit(gradeActivity(noted,row),row) : reply(noted, choice.note, { attention: true });
   }
-  if (task.kind !== 'tray') return null;
+  if (task?.kind !== 'tray') return null;
   const placed = state.placed[row.id] || {};
   if (command === 'tool') {
     if (!task.tools.includes(value) || placed[value]) return null;
@@ -262,7 +324,7 @@ export function updateProcedureWorkbench(entry, attempt, command, value, dragged
     }, label('Alat sudah ditempatkan.', 'The tool is in place.'));
   }
   if (command === 'complete' && trayReady(task.goals, placed)) {
-    return credit(state, row);
+    return credit(gradeActivity(state,row),row);
   }
   return null;
 }
@@ -275,13 +337,13 @@ function toolName(tool, language) {
   return safe(languageText(language, equipment[tool].name));
 }
 
-function renderTray(task, placed, state, language, icon) {
+function renderTray(task, placed, state, entry, language, icon) {
   const zoneIds = [...new Set(Object.values(task.goals))];
   const tools = task.tools.filter(tool => !placed[tool]);
   const complete = trayReady(task.goals, placed);
   return `<p class="wb-cue">${safe(languageText(language, task.cue))}</p>
-    <div class="wb-tools" role="group" aria-label="${languageText(language, label('Alat', 'Tools'))}">
-      ${tools.map(tool => control('tool', tool, icon(equipment[tool].icon) + `<span>${toolName(tool, language)}</span>`,
+    <div class="wb-tray-table" data-tray-case="${safe(stationKey(entry))}"><div class="wb-tools" role="group" aria-label="${languageText(language, label('Alat', 'Tools'))}">
+      ${tools.map(tool => control('tool', tool, (procedureToolArt(tool,language,stationKey(entry)) || icon(equipment[tool].icon)) + `<span>${toolName(tool, language)}</span>`,
         `class="wb-tool" data-wb-drag aria-pressed="${state.selected === tool}"`)).join('')}
     </div>
     <div class="wb-zones" role="group" aria-label="${languageText(language, label('Tempat alat', 'Equipment areas'))}">
@@ -290,7 +352,7 @@ function renderTray(task, placed, state, language, icon) {
         const title = languageText(language, zones[zone]);
         const list = contents.map(tool => {
           const remove = languageText(language, label('Kembalikan', 'Remove')) + ' ' + languageText(language, equipment[tool].name);
-          return control('remove', tool, `${icon(equipment[tool].icon)}<span>${toolName(tool, language)}</span>${icon('minus')}`,
+          return control('remove', tool, `${procedureToolArt(tool,language,stationKey(entry)) || icon(equipment[tool].icon)}<span>${toolName(tool, language)}</span>${icon('minus')}`,
             `class="wb-placed" aria-label="${safe(remove)}" title="${safe(remove)}"`);
         }).join('');
         return `<div class="wb-zone" data-drop-zone="${zone}">
@@ -299,27 +361,48 @@ function renderTray(task, placed, state, language, icon) {
         </div>`;
       }).join('')}
     </div>
-    ${control('complete', '', icon('check') + safe(languageText(language, task.complete)), `class="wb-primary" ${complete ? '' : 'disabled'}`)}`;
+    </div>${control('complete', '', icon('check') + safe(languageText(language,task.complete)), `class="wb-primary" ${complete ? '' : 'disabled'}`)}`;
 }
 
-function renderActivity(entry, row, state, language, icon) {
+function renderDecisions(choices,language) {
+  return `<div class="wb-decisions">${choices.map(choice => control('choice',choice.id,safe(languageText(language,choice.text)),'class="wb-choice"')).join('')}</div>`;
+}
+
+function renderActivity(entry, row, state, stage, language, icon) {
   const task = stationActivities(entry)[row.id];
-  const choiceList = task.kind === 'pause' ? pauseChoices[state.pause] || pauseChoices[''] : task.choices;
+  const paused = stationKey(entry) === 'iud' && row.id === 'supervised' && ['requested','stopped'].includes(state.pause);
+  const tabletop = stage && !paused && task?.kind !== 'tray' ? renderMiniGameStage(stationKey(entry),state,stage.id,language) : '';
+  let content;
+  if (paused) {
+    const frozen = {...state,games:{...state.games,'insert-iud':{...state.games?.['insert-iud'],progress:.5}}};
+    content = `<section class="wb-live-pause" data-procedure-pause="${safe(state.pause)}">
+      <h4>${languageText(language,label('Ibu Nisa meminta jeda','Ibu Nisa requests a pause'))}</h4>
+      <blockquote>${safe(languageText(language,pauseLines[state.pause]))}</blockquote>
+      ${renderDecisions(pauseChoices[state.pause],language)}
+    </section><div class="wb-paused-table" inert aria-hidden="true">${renderMiniGameStage('iud',frozen,'insert-iud',language)}</div>`;
+  } else if (tabletop) {
+    content = tabletop;
+  } else if (task?.kind === 'tray') {
+    content = renderTray(task,state.placed[row.id] || {},state,entry,language,icon);
+  } else if (task) {
+    const choices = task.kind === 'pause' ? pauseChoices[state.pause] || pauseChoices[''] : task.choices;
+    content = `<p class="wb-cue">${safe(languageText(language,task.kind === 'pause' && state.pause ? pauseLines[state.pause] : task.cue))}</p>
+      ${renderDecisions(choices,language)}`;
+  } else {
+    content = `<p class="wb-cue">${languageText(language,label('Tanyakan kenyamanan Ibu Nisa setelah simulasi dan catat jawabannya.', 'Check Ibu Nisa’s comfort after the simulation and record her reply.'))}</p>
+      ${control('guided-finish',row.id,icon('check') + languageText(language,label('Periksa kenyamanan pasien','Check the patient’s comfort')),'class="wb-primary"')}`;
+  }
   return `<div class="wb-activity">
-    ${control('back', '', icon('arrow-left') + languageText(language, label('Kembali ke langkah', 'Back to steps')), 'class="wb-back"')}
-    <h3>${safe(field(row, 'label', language))}</h3>
-    ${task.kind === 'tray' ? renderTray(task, state.placed[row.id] || {}, state, language, icon) : `
-      <p class="wb-cue">${safe(languageText(language, task.kind === 'pause' && state.pause ? pauseLines[state.pause] : task.cue))}</p>
-      <div class="wb-decisions">
-        ${choiceList.map(choice => control('choice', choice.id, safe(languageText(language, choice.text)), 'class="wb-choice"')).join('')}
-      </div>`}
+    ${control('back', '', icon('arrow-left') + languageText(language,label('Kembali ke langkah','Back to steps')),'class="wb-back"')}
+    ${stage ? '' : `<h3>${safe(field(row,'label',language))}</h3>`}
+    ${content}
   </div>`;
 }
 
-function renderStep(row, attempt, rows, language, icon) {
+function renderStep(entry, row, attempt, rows, language, icon) {
   const title = safe(field(row, 'label', language));
   if (attempt.done?.[row.id]) return `<li><span class="wb-step wb-done">${icon('check')}<span>${title}</span><span class="sr-only">${languageText(language, label('Selesai', 'Complete'))}</span></span></li>`;
-  const required = unmetRequirements(attempt, row);
+  const required = guidedRequirements(entry,attempt,row);
   const note = required.length ? languageText(language, requirementNote(rows, required)) : '';
   const locked = note ? ' wb-locked' : '';
   const trigger = control('step', row.id, `${icon(locked ? 'lock-keyhole' : 'chevron-right')}<span>${title}</span>`,
@@ -327,14 +410,31 @@ function renderStep(row, attempt, rows, language, icon) {
   return `<li>${trigger}${note ? `<small class="wb-lock-hint" id="wb-required-${safe(row.id)}">${safe(note)}</small>` : ''}</li>`;
 }
 
+export function procedureElapsed(startedAt, now = Date.now()) {
+  const seconds=Math.max(0,Math.floor((now-Number(new Date(startedAt ?? now)))/1000)) || 0;
+  return `${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;
+}
+
+function guideSteps(entry, attempt, state, row, stages, language, allRows) {
+  return stages.filter(stage => allRows.some(item => item.id === stage.actionId)).map(stage => {
+    const action=allRows.find(item => item.id === stage.actionId);
+    const status=attempt.done?.[action.id] || ['good','perfect'].includes(state.grades?.[stage.id]) ? 'done'
+      : activeStageFor(entry,state,row)?.id === stage.id ? 'active'
+      : guidedRequirements(entry,attempt,action).length ? 'locked' : 'ready';
+    return {id:stage.id,label:languageText(language,stage.title),status};
+  });
+}
+
 export function renderProcedureWorkbench(entry, attempt, language = 'id', icon = () => '') {
   const groups = rehearsalGroups(entry, attempt);
   if (!groups.length) return '';
-  const state = taskState(attempt);
+  const state = taskState(entry,attempt);
   const group = groups.find(g => g.id === state.phase)
     || groups.find(g => g.actions.some(row => !attempt.done?.[row.id]))
     || groups[groups.length - 1];
-  const row = group.actions.find(action => action.id === state.step && !attempt.done?.[action.id] && stationActivities(entry)[action.id]);
+  const row = group.actions.find(action => action.id === state.step && !attempt.done?.[action.id]
+    && (stationActivities(entry)[action.id] || activeStageFor(entry,state,action) || (stationKey(entry) === 'iud' && action.id === 'check-comfort')));
+  const stage=activeStageFor(entry,state,row);
   const next = groups[groups.indexOf(group) + 1];
   const readyToAdvance = next && group.actions.every(action => attempt.done?.[action.id]);
   const allRows = groups.flatMap(phase => phase.actions);
@@ -344,13 +444,34 @@ export function renderProcedureWorkbench(entry, attempt, language = 'id', icon =
       `<small aria-hidden="true">${index + 1}</small><span>${safe(field(phase, 'title', language))}</span><small>${completed}/${phase.actions.length}</small>`,
       `class="wb-phase" aria-pressed="${group.id === phase.id}"`);
   }).join('');
-  return `<section class="procedure-workbench" data-workbench data-phase="${safe(group.id)}" data-activity="${safe(row?.id || '')}" aria-labelledby="procedure-bench-title">
-    <h2 id="procedure-bench-title" class="wb-title" tabindex="-1">${languageText(language, label('Meja alat', 'Procedure bench'))}</h2>
-    <nav class="wb-phases" aria-label="${languageText(language, label('Tahap prosedur', 'Procedure stages'))}">${nav}</nav>
+  const stages=procedureStages(stationKey(entry));
+  const steps=guideSteps(entry,attempt,state,row,stages,language,allRows);
+  const completed=attempt.mode !== 'drill' && allRows.filter(item => !item.optional).every(item => attempt.done?.[item.id]);
+  const score=computeProcedureStars(entry,attempt);
+  const mentor=mentorStateFor(stationKey(entry),{...state,activeStage:stage?.id,done:attempt.done},language);
+  if (completed) {
+    mentor.mood='celebrate';
+    mentor.banner=languageText(language,label('Latihan selesai','Practice complete'));
+    mentor.bubble=languageText(language,label('Lihat hasil latihan, lalu kembali ke pasien atau tinjau checklist.', 'Review how you did, then return to the patient or check the rubric.'));
+  } else {
+    if (stage) mentor.banner=languageText(language,stage.title);
+    if (row && !stage) mentor.banner=field(row,'label',language);
+    if (!row) {
+      mentor.banner=field(group,'title',language);
+      mentor.bubble=languageText(language,label('Pilih langkah untuk melanjutkan latihan pada maneken.', 'Choose a step to continue the manikin rehearsal.'));
+    }
+    if (state.note?.length) {
+      mentor.bubble=languageText(language,state.note);
+      mentor.mood=state.attention ? 'caution' : 'cheer';
+    }
+  }
+  return `<section class="procedure-workbench wb-immersive" data-workbench data-phase="${safe(group.id)}" data-activity="${safe(row?.id || '')}" data-guided-step="${safe(stage?.id || '')}" data-attention="${Boolean(state.attention)}" aria-labelledby="procedure-bench-title">
+    ${renderProcedureGuide({language,mentor,steps,score:steps.some(step => step.status === 'done') ? score : undefined,elapsed:procedureElapsed(attempt.startedAt),icon})}
+    <nav class="wb-phases" aria-label="${languageText(language,label('Tahap prosedur','Procedure stages'))}">${nav}</nav>
     <div class="wb-body">
-      <p class="wb-status ${state.attention ? 'wb-attention' : ''}" data-workbench-status>${state.note ? safe(languageText(language, state.note)) : ''}</p>
-      ${row ? renderActivity(entry, row, state, language, icon) : `<ol class="wb-steps">${group.actions.map(action => renderStep(action, attempt, allRows, language, icon)).join('')}</ol>
-      ${readyToAdvance ? control('phase', next.id, safe(field(next, 'title', language)) + icon('arrow-right'), 'class="wb-primary wb-next"') : ''}`}
+      ${completed ? renderProcedureScorecard({language,score,icon}) : row ? renderActivity(entry,row,state,stage,language,icon)
+        : `<ol class="wb-steps">${group.actions.map(action => renderStep(entry,action,attempt,allRows,language,icon)).join('')}</ol>
+          ${readyToAdvance ? control('phase',next.id,safe(field(next,'title',language)) + icon('arrow-right'),'class="wb-primary wb-next"') : ''}`}
     </div>
   </section>`;
 }
@@ -374,21 +495,22 @@ export function bindProcedureWorkbench(root, entry, attempt, language, onChange)
     announcer.setAttribute('role', 'status');
     frame.after(announcer);
   }
-  function select(command, value, item = '', keyboard = false) {
-    const outcome = updateProcedureWorkbench(entry, attempt, command, value, item);
+  function select(command, value, item = '', keyboard = false, miniFocus) {
+    const outcome = updateProcedureWorkbench(entry,attempt,command === 'step' ? 'guided-step' : command,value,item);
     if (!outcome) return;
-    const blocked = outcome.workbench.attention && !outcome.patientLine;
     const nextPhase = outcome.workbench.phase || workbench.dataset.phase;
     const transitioning = nextPhase !== workbench.dataset.phase || outcome.workbench.step !== workbench.dataset.activity;
     const scroll = transitioning ? 0 : workbench.querySelector('.wb-body')?.scrollTop || 0;
     onChange({
       ...outcome,
       patientLine: outcome.patientLine ? languageText(language, outcome.patientLine) : undefined,
-      focus: { command, value, keyboard, scroll },
+      focus: {command,value,keyboard,scroll,miniFocus},
     });
-    announcer.textContent = outcome.workbench.note ? languageText(language, outcome.workbench.note) : '';
-    if (blocked) void playCue('paper');
+    announcer.textContent = outcome.workbench.note?.length ? languageText(language,outcome.workbench.note) : '';
     const next = frame.querySelector('[data-workbench]') || workbench;
+    if (next.querySelector('.wb-scorecard') && !workbench.querySelector('.wb-scorecard')) void playCue('star-win');
+    else if (outcome.sound) void playCue(outcome.sound);
+    else if (outcome.workbench.attention) void playCue('gentle-warn');
     if (next.dataset.phase !== workbench.dataset.phase || next.dataset.activity !== workbench.dataset.activity) {
       next.querySelector('.wb-body')?.classList.add('wb-entered');
     }
@@ -402,6 +524,9 @@ export function bindProcedureWorkbench(root, entry, attempt, language, onChange)
     const zone = event.target.closest('[data-drop-zone]');
     if (zone) select('place', zone.dataset.dropZone);
   }, options);
+  bindMiniGameStage(workbench,{signal:binding.signal,workbench:taskState(entry,attempt),onInput(stepId,input,focus) {
+    select('mini-game',stepId,input,Boolean(focus?.keyboard),focus);
+  }});
   bindExamDrag(frame,{
     signal:binding.signal,
     sourceSelector:'[data-wb-drag]',
@@ -420,6 +545,12 @@ export function focusProcedureWorkbench(root, target) {
   if (!root || !target) return;
   const body = root.querySelector('.wb-body');
   if (body) body.scrollTop = target.scroll ?? 0;
+  const pauseButton=root.querySelector('[data-procedure-pause] .wb-choice');
+  if (pauseButton && ['mini-game','choice','step'].includes(target.command)) {pauseButton.focus(); return;}
+  if (target.miniFocus && focusMiniGameStage(root,target.miniFocus)) return;
+  if (['step','choice','mini-game'].includes(target.command) && !root.querySelector(`[data-workbench-command="${target.command}"][data-workbench-value="${target.value}"]`)) {
+    if (focusMiniGameStage(root)) return;
+  }
   const controls = [...root.querySelectorAll('[data-workbench-command]:not(:disabled)')];
   const matching = controls.find(control => control.dataset.workbenchCommand === target.command
     && control.dataset.workbenchValue === target.value);
@@ -427,11 +558,11 @@ export function focusProcedureWorkbench(root, target) {
     ? controls.find(control => control.dataset.workbenchCommand === 'tool' && control.dataset.workbenchValue === target.value)
     : target.keyboard && target.command === 'tool' && matching?.getAttribute('aria-pressed') === 'true'
     ? controls.find(control => control.dataset.workbenchCommand === 'place')
-    : target.command === 'place' && !root.querySelector('.wb-attention')
+    : target.command === 'place' && !root.querySelector('[data-attention=true]')
       ? controls.find(control => control.dataset.workbenchCommand === 'complete')
         || controls.find(control => control.dataset.workbenchCommand === 'tool')
       : undefined;
-  const useful = controls.find(control => ['tool', 'complete', 'choice', 'step', 'back'].includes(control.dataset.workbenchCommand));
+  const useful = controls.find(control => ['tool','complete','choice','guided-finish','step','back'].includes(control.dataset.workbenchCommand));
   const openedActivity = target.command === 'step' && !matching
     && controls.find(control => ['tool', 'choice'].includes(control.dataset.workbenchCommand));
   (nextByTask || matching || openedActivity || useful || controls[0])?.focus({ preventScroll: !target.keyboard });

@@ -114,3 +114,59 @@ test('Locked actions expose their prerequisites before activation, while phase c
   match(completed, /data-phase="setup"/);
   match(completed, /wb-primary wb-next/);
 });
+
+test('guided IUD scores the original rubric only after measurement, fresh consent and final release', () => {
+  const {act, attempt} = rehearsal('iud', {done:{hygiene:true, consent:true, 'plan-pain':true, 'check-eligibility':true}});
+  equal(act('guided-step','assessment').workbench.attention,true);
+  attempt.done['select-equipment']=true;
+  equal(act('guided-step','assessment').actionId, undefined);
+  equal(act('mini-game','sound-uterus',{depthCm:10.5,speed:.9}).workbench.attention,true);
+  equal(act('mini-game','sound-uterus',{depthCm:7,speed:.35}).actionId,'assessment');
+  act('guided-step','supervised');
+  act('mini-game','set-flange',{command:'fold'});
+  equal(act('mini-game','set-flange',{command:'lock',flangeCm:7}).actionId,undefined);
+  const halfway = act('mini-game','insert-iud',{progress:.55,speed:.3});
+  equal(halfway.workbench.pause,'requested');
+  equal(halfway.workbench.games['insert-iud'].progress,.5);
+  match(halfway.patientLine[0],/berhenti sebentar/);
+  equal(act('mini-game','insert-iud',{progress:1,speed:.3}),null);
+  act('choice','stop');
+  equal(act('mini-game','insert-iud',{progress:1,speed:.3}),null);
+  act('choice','confirm');
+  act('mini-game','insert-iud',{progress:1,speed:.3});
+  equal(act('mini-game','insert-iud',{command:'release'}).actionId,'supervised');
+  act('guided-step','check-comfort');
+  equal(act('guided-finish','check-comfort'),null);
+  equal(act('mini-game','trim-threads',{cutCm:3}).actionId,undefined);
+  equal(act('guided-finish','check-comfort').actionId,'check-comfort');
+});
+
+test('a saved IUD interruption resumes at halfway without repeating preparation or rubric assessment', () => {
+  const {act, attempt, entry} = rehearsal('iud',{
+    done:{hygiene:true, consent:true, 'plan-pain':true, 'check-eligibility':true, 'select-equipment':true, assessment:true},
+    workbench:{phase:'procedure',step:'supervised',pause:'requested'},
+  });
+  const original = JSON.stringify(attempt);
+  match(renderProcedureWorkbench(entry,attempt,'en'),/data-procedure-pause="requested"/);
+  equal(JSON.stringify(attempt),original);
+  equal(act('mini-game','insert-iud',{progress:1}),null);
+  act('choice','stop');
+  const resumed=act('choice','confirm');
+  equal(resumed.workbench.soundedCm,7);
+  equal(resumed.workbench.games['insert-iud'].progress,.5);
+  equal(resumed.workbench.grades['set-flange'],'good');
+  equal(resumed.actionId,undefined);
+  equal(act('mini-game','insert-iud',{command:'release'}).actionId,undefined);
+  act('mini-game','insert-iud',{progress:1,speed:.3});
+  equal(act('mini-game','insert-iud',{command:'release'}).actionId,'supervised');
+});
+
+test('APN guided decisions remain visible and feed the procedure grade', () => {
+  const {act, attempt, entry} = rehearsal('apn');
+  act('guided-step','support');
+  match(renderProcedureWorkbench(entry,attempt,'en'),/data-workbench-value="privacy"/);
+  equal(act('choice','privacy').workbench.grades.support,'perfect');
+  act('guided-step','escalation');
+  act('choice','continue');
+  equal(act('choice','call').workbench.grades.escalation,'good');
+});

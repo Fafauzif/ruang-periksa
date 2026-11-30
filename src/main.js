@@ -6,7 +6,7 @@ import './styles.css';
 import { cases, caseById } from './cases.js';
 import { encounterById, pickEncounter } from './variants.js';
 import { assessAttempt, recordStationAction, actionRequirements, stationDuration, retryTarget, RUBRIC_VERSION } from './assessment.js';
-import { renderProcedureWorkbench, bindProcedureWorkbench, focusProcedureWorkbench, procedurePatientOverride } from './procedures.js';
+import { renderProcedureWorkbench, bindProcedureWorkbench, focusProcedureWorkbench, procedurePatientOverride, procedureElapsed } from './procedures.js';
 import './procedures.css';
 import { coachLocally, askCoach, coachPrompts } from './coaching.js';
 import './station.css';
@@ -38,7 +38,7 @@ const ui = {
   en: { clinic:'Ruang Periksa', start:'Open patient files', book:'Shift journal', settings:'Settings', resume:'Continue', exam:'OSCE simulation', practice:'Practice', drill:'Retry practice', chief:'Chief complaint', task:'Station task', tray:'Examine', back:'Back', log:'Dialogue history', ask:'Ask the patient a question…', send:'Send', finish:'End station', ideas:'Question ideas', phrases:'Opening phrases', findings:'Findings', ready:'The patient is waiting for your question.', bedside:'Examination room', saved:'Saved on this device', synced:'Synced', saving:'Syncing…', noTime:'Untimed', report:'Practice checklist' },
 };
 const escape = (value = '') => String(value).replace(/[&<>"']/g,char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-const icons = import.meta.glob(['/node_modules/lucide-static/icons/{door-open,book-open,settings,arrow-right,arrow-left,clipboard,clock,mic,send,stethoscope,ear,history,chevron-right,chevron-down,x,check,folder-open,pause,volume-2,cloud,flask-conical,notebook-pen,repeat-2,headphones,scan-eye,square,circle-help,lock-keyhole,package,bandage,file-text,heart-pulse,baby,archive,minus,folder,panel-top,timer,loader-circle,mic-off,triangle-alert,folder-closed,heart,box,play,route,search,chevrons-up-down,bookmark}.svg'], {eager:true,query:'?raw',import:'default'});
+const icons = import.meta.glob(['/node_modules/lucide-static/icons/{door-open,book-open,settings,arrow-right,arrow-left,clipboard,clock,mic,send,stethoscope,ear,history,chevron-right,chevron-down,x,check,folder-open,pause,volume-2,cloud,flask-conical,notebook-pen,repeat-2,headphones,scan-eye,square,circle-help,lock-keyhole,package,bandage,file-text,heart-pulse,baby,archive,minus,folder,panel-top,timer,loader-circle,mic-off,triangle-alert,folder-closed,heart,box,play,route,search,chevrons-up-down,bookmark,star,circle}.svg'], {eager:true,query:'?raw',import:'default'});
 function icon(name) {
   return (icons[`/node_modules/lucide-static/icons/${name}.svg`] || '').replace('<svg','<svg aria-hidden="true" focusable="false"');
 }
@@ -231,7 +231,7 @@ function game() {
         </div>
         <section class="dialogue paper" aria-label="${L('Percakapan','Conversation')}">
           <div class="dialogue-top"><strong id="speaker">${escape(chosen.name)}</strong>${patientRoute(viewUI,attempt.patientSource)}</div>
-          <p id="patient-line" aria-live="polite" aria-atomic="true"></p>
+          <p id="patient-line" tabindex="-1" aria-live="polite" aria-atomic="true"></p>
           <form id="chat">
             ${btn(timed() ? labels().phrases : labels().ideas,'ideas','circle-help','type="button" class="chat-ideas paper-control" aria-controls="ideas" aria-expanded="false"')}
             <label class="sr-only" for="utterance">${L('Pertanyaan untuk pasien','Question for patient')}</label>
@@ -348,7 +348,10 @@ function selectDossierTab(id,moveFocus = false) {
 function renderWorkbench() {
   const el = document.querySelector('#procedure-workbench');
   if (!el) return;
-  el.innerHTML=renderProcedureWorkbench(chosen, attempt, prefs.language, icon);
+  const previousMood=el.querySelector('[data-mentor-mood]')?.dataset.mentorMood;
+  el.innerHTML=renderProcedureWorkbench(chosen,attempt,prefs.language,icon);
+  const mentor=el.querySelector('[data-mentor-mood]');
+  if (previousMood && mentor?.dataset.mentorMood !== previousMood) animateScene(mentor?.querySelector('.wb-mentor-portrait'),'pose');
   bindProcedureWorkbench(el, chosen, attempt, prefs.language, ({workbench,actionId,patientLine,focus}) => {
     if (scene !== 'game' || attempt.endedAt) return;
     if (actionId) perform(actionId,{workbench,patientLine});
@@ -1013,6 +1016,13 @@ function remaining() {
 }
 function tick() {
   paintMicClock();
+  if (scene === 'game') {
+    const watch=app.querySelector('[data-procedure-elapsed]');
+    if (watch) {
+      const current=procedureElapsed(attempt.startedAt);
+      if (watch.textContent !== current) watch.textContent=current;
+    }
+  }
   if (scene !== 'game' || !timed()) return;
   const ms = remaining();
   if (ms <= 0) return end('timeout');
@@ -1070,7 +1080,7 @@ function perform(id,{workbench,widget,patientLine}={}) {
   commit({...recorded,...(workbench ? {workbench} : {}),...(widget ? {widget} : {}),reaction:{action:id,pose,observation},...(speech ? {
     lastSpeech:speech,transcript:[...attempt.transcript.slice(-119),speech],
   } : {})});
-  playCue('exam');
+  if (!workbench) playCue('exam');
   renderDossier();
   renderTray();
   if (!workbench && !widget) app.querySelector('[data-act="perform"][data-id="'+id+'"]')?.focus({preventScroll:true});
@@ -1286,6 +1296,10 @@ document.addEventListener('click',async event => {
   }
   if (act === 'dossier-tab') selectDossierTab(id,true);
   if (act === 'bench') app.querySelector('#procedure-bench-title')?.focus();
+  if (act === 'procedure-check-patient') {
+    selectDossierTab('findings');
+    app.querySelector('#patient-line')?.focus();
+  }
   if (act === 'exam-bench') {
     const open=app.querySelector('#exam-workbench').hidden;
     if (open && panel === 'tray' && matchMedia('(max-width: 605px)').matches) {setPanel(''); renderTray();}

@@ -162,9 +162,6 @@ const motor = {
   ],
 };
 
-const clinicalPlan = 'Latihan alur dengan maneken, berfokus pada persiapan, pengambilan keputusan dan penutupan. Gunakan petunjuk alat dan protokol laboratorium setempat untuk demonstrasi teknik.';
-const clinicalPlanEn = 'Manikin-based rehearsal of preparation, decisions, and closure. Use the device instructions and your local lab protocol for the technique demonstration.';
-
 const procedureOpening = [
   ask('identity', 'Boleh saya konfirmasi nama Ibu?', 'May I confirm your name?'),
   ask('symptoms', 'Apa yang ingin Ibu bicarakan hari ini?', 'What would you like to discuss today?'),
@@ -184,7 +181,7 @@ const phaseResults = {
   'plan-pain': ['Pasien dan petugas menyepakati cara memberi tanda jika butuh jeda.', 'The patient and clinician agree on a signal if she needs a pause.'],
   assessment: ['Penilaian persiapan dilakukan pada maneken sesuai arahan pembimbing.', 'The pre-placement assessment is rehearsed on the manikin with the supervisor.'],
   supervised: ['Tahap demonstrasi maneken dilalui bersama pembimbing.', 'The manikin demonstration phase is completed with the supervisor.'],
-  'verify-placement': ['Pada akhir demonstrasi, implan latihan teraba pada maneken.', 'At the end of the demonstration, the practice implant is palpable in the manikin.'],
+  'verify-placement': ['Kedua ujung batang implan latihan teraba pada maneken.', 'Both ends of the practice implant are palpable on the manikin.'],
   'check-comfort': ['Pada skenario ini pasien nyaman dan tidak menyampaikan keluhan baru.', 'In this scenario, the patient is comfortable and reports no new concerns.'],
   aftercare: ['Pasien tahu cara merawat diri dan menghubungi layanan jika diperlukan.', 'The patient understands self-care and how to contact the service if needed.'],
   support: ['Privasi dijaga dan pendamping pilihan ibu diikutsertakan.', 'Privacy is protected and the mother’s chosen companion is included.'],
@@ -192,7 +189,7 @@ const phaseResults = {
   'review-status': ['Hasil pengamatan ibu, janin dan kemajuan persalinan dicatat.', 'Maternal, fetal, and labor-progress observations are recorded.'],
   escalation: ['Tim menyepakati temuan yang memicu panggilan bantuan.', 'The team agrees which findings would trigger a call for help.'],
   readiness: ['Tim dan perlengkapan untuk asuhan ibu serta bayi siap.', 'The team and supplies for maternal and newborn care are ready.'],
-  newborn: ['Pada skenario ini bayi bernapas spontan dan dijaga tetap hangat.', 'In this scenario, the baby breathes spontaneously and is kept warm.'],
+  newborn: ['Bayi skenario bernapas spontan. Kain basah diganti dan kehangatannya dijaga saat kontak kulit ke kulit.', 'The simulated newborn is breathing spontaneously. The wet towel is replaced and the newborn is kept warm during skin-to-skin care.'],
   maternal: ['Pemantauan fase plasenta dan kondisi ibu tercatat.', 'Placental-stage monitoring and maternal status are recorded.'],
   'continue-care': ['Rencana pemantauan awal ibu dan bayi disampaikan saat serah terima.', 'The early observation plan for mother and baby is included in handover.'],
   document: ['Dokumentasi dan rencana tindak lanjut siap ditinjau.', 'The documentation and follow-up plan are ready for review.'],
@@ -204,18 +201,17 @@ function step(id, label, labelEn, why, whyEn, requires = []) {
 const prepare = step('hygiene', 'Siapkan area, kebersihan tangan dan alat', 'Prepare the area, hand hygiene, and equipment',
   'Cek kesiapan, kebersihan, integritas kemasan, dan protokol sebelum tahap prosedur.',
   'Check readiness, cleanliness, packaging integrity, and the protocol before the procedure.');
-const scope = step('supervised', 'Jalankan tahap demonstrasi di maneken', 'Run the supervised manikin demonstration',
-  'Gunakan petunjuk produk dan ikuti demonstrasi instruktur. Tahap ini melatih alur dan kesiapan.',
-  'Follow product instructions and instructor demonstration. This step rehearses workflow and readiness.',
-  ['consent', 'hygiene', 'check-eligibility', 'plan-pain', 'select-equipment']);
+const placementPrerequisites = ['consent', 'hygiene', 'check-eligibility', 'plan-pain', 'select-equipment'];
 const consent = step('consent', 'Konfirmasi keputusan dan persetujuan', 'Confirm the decision and obtain consent',
   'Beri waktu untuk bertanya dan minta persetujuan sebelum prosedur.',
   'Allow time for questions and obtain consent before the procedure.', ['explain']);
 const eligibility = step('check-eligibility', 'Tinjau kemungkinan hamil dan kelayakan metode', 'Check pregnancy status and method eligibility',
   'Keputusan untuk lanjut bergantung pada riwayat dan kriteria kelayakan yang berlaku.',
   'Proceeding depends on the history and current eligibility criteria.');
+const reproductivePolicy = ref('Kementerian Kesehatan RI · Permenkes No. 2 Tahun 2025 tentang Penyelenggaraan Upaya Kesehatan Reproduksi',
+  'https://jdih.kemkes.go.id/documents/peraturan-menteri-kesehatan-nomor-2-tahun-2025');
 const contraception = [
-  ref('Kementerian Kesehatan RI · Pedoman pelayanan kontrasepsi', 'https://peraturan.bpk.go.id/Download/375491/permenkes-no-21-tahun-2021.pdf'),
+  reproductivePolicy,
   ref('CDC · U.S. Selected Practice Recommendations for Contraceptive Use, 2024', 'https://www.cdc.gov/mmwr/volumes/73/rr/rr7303a1.htm'),
 ];
 
@@ -228,8 +224,8 @@ const implant = {
   age: 29,
   complaint: 'Kunjungan konseling dan pemasangan implan kontrasepsi.',
   complaintEn: 'Contraceptive implant counseling and placement visit.',
-  brief: clinicalPlan,
-  briefEn: clinicalPlanEn,
+  brief: 'Latih pemasangan implan etonogestrel satu batang pada maneken dengan pembimbing. Tandai lokasi di atas otot triseps, latih jalur tepat di bawah kulit, lalu pastikan kedua ujung batang teraba.',
+  briefEn: 'Rehearse single-rod etonogestrel implant placement on a manikin with your instructor. Mark the site over the triceps, practise the subdermal track, then confirm both ends of the rod by palpation.',
   opening: 'Saya ingin KB yang tidak perlu diingat setiap hari. Bisa dijelaskan dulu, Dok?',
   openingEn: 'I’d like birth control I don’t have to remember every day. Could you tell me about it first?',
   kind: 'procedure',
@@ -293,10 +289,13 @@ const implant = {
       step('plan-pain', 'Bahas anestesi lokal dan kenyamanan', 'Plan local anesthesia and comfort',
         'Cek alergi yang relevan dan sepakati cara pasien meminta jeda sebelum demonstrasi.',
         'Check relevant allergies and agree how the patient can request a pause before the demonstration.'),
-      scope,
-      step('verify-placement', 'Verifikasi hasil sebelum menutup prosedur', 'Verify placement before closing',
-        'Pada latihan implan etonogestrel, konfirmasi implan teraba sesuai petunjuk produk. Jika tidak teraba, hentikan dan minta penilaian instruktur.',
-        'In the etonogestrel implant exercise, confirm the implant is palpable as directed in the label. If it is not palpable, stop and ask the instructor to assess.', ['supervised']),
+      step('supervised', 'Latih pemasangan implan di maneken', 'Rehearse implant placement on the manikin',
+        'Titik latihan berada di atas triseps lengan nondominan, sekitar 8–10 cm ke arah bahu dari epikondilus medial dan 3–5 cm ke posterior dari lekukan biseps–triseps. Latih jalur tepat di bawah kulit dengan pembimbing.',
+        'The practice site is over the triceps of the non-dominant arm, about 8–10 cm proximal to the medial epicondyle and 3–5 cm posterior to the biceps–triceps groove. Rehearse just beneath the skin with your instructor.',
+        placementPrerequisites),
+      step('verify-placement', 'Raba kedua ujung batang implan', 'Palpate both ends of the implant',
+        'Pastikan kedua ujung batang segera teraba. Jika batang tidak teraba, hentikan latihan dan minta pembimbing menilai lokasi sebelum melanjutkan.',
+        'Confirm both ends of the rod are palpable immediately. If the rod cannot be felt, stop the exercise and ask your instructor to assess its location before continuing.', ['supervised']),
     ]),
     group('closing', 'Penutupan', 'Closure', [
       step('aftercare', 'Bahas perawatan luka dan kapan kembali', 'Discuss wound care and when to return',
@@ -322,8 +321,8 @@ const iud = {
   age: 31,
   complaint: 'Kunjungan konseling dan pemasangan IUD.',
   complaintEn: 'IUD counseling and placement visit.',
-  brief: clinicalPlan,
-  briefEn: clinicalPlanEn,
+  brief: 'Latih pemasangan AKDR tembaga tipe T pada maneken. Gunakan ukuran rongga dari model untuk mengatur pembatas. Hentikan saat Ibu Nisa meminta jeda, lalu lanjutkan hanya setelah ia menyatakan siap.',
+  briefEn: 'Rehearse T-shaped copper IUD placement on a manikin. Use the model’s sounding measurement to set the depth stop. Stop when Nisa asks for a pause and resume only after she agrees she is ready.',
   opening: 'Saya sedang mempertimbangkan IUD. Kalau terasa nyeri, boleh minta berhenti sebentar?',
   openingEn: 'I’m considering an IUD. If it hurts, can I ask you to pause?',
   kind: 'procedure',
@@ -367,13 +366,16 @@ const iud = {
       step('select-equipment', 'Pilih IUD dan perlengkapan yang sesuai', 'Select the appropriate IUD and supplies',
         'Periksa jenis alat, integritas kemasan, instruksi pabrik, dan kesiapan perlengkapan sesuai protokol.',
         'Check device type, packaging integrity, manufacturer instructions, and equipment readiness per protocol.'),
-      step('assessment', 'Tinjau penilaian sebelum pemasangan', 'Review the pre-placement assessment',
-        'Pemeriksaan bimanual dan inspeksi serviks membantu menilai posisi dan kondisi sebelum pemasangan.',
-        'Bimanual examination and cervical inspection help assess position and conditions before placement.', ['hygiene', 'consent']),
-      { ...scope, requires: [...scope.requires, 'assessment'] },
+      step('assessment', 'Nilai posisi uterus dan ukur rongga maneken', 'Assess uterine position and sound the manikin',
+        'Tinjau posisi uterus melalui pemeriksaan bimanual dan inspeksi serviks. Dekati fundus tanpa memaksa. Hasil 7 cm adalah ukuran model pada skenario ini.',
+        'Review uterine position with bimanual examination and cervical inspection. Approach the fundus without forcing. This scenario’s model measures 7 cm.', ['hygiene', 'consent']),
+      step('supervised', 'Latih pemasangan AKDR di maneken', 'Rehearse IUD placement on the manikin',
+        'Sesuaikan pembatas dengan ukuran yang diperoleh dari model. Saat pasien meminta jeda, hentikan, nilai keluhan, dan konfirmasi persetujuan sebelum melanjutkan.',
+        'Set the depth stop to the measurement taken from the model. When the patient asks for a pause, stop, assess discomfort and confirm consent before resuming.',
+        [...placementPrerequisites, 'assessment']),
       step('check-comfort', 'Cek kenyamanan setelah demonstrasi', 'Check comfort after the demonstration',
-        'Respons nyeri, pusing, atau gejala lain menentukan apakah perlu berhenti dan meminta evaluasi pembimbing.',
-        'Pain, dizziness, or other symptoms may warrant stopping and asking the supervisor to assess.', ['supervised']),
+        'Pada model ini panduan panjang benang adalah 3 cm dari ostium luar. Tanyakan nyeri atau pusing, lalu minta penilaian pembimbing jika keluhan menetap.',
+        'This model’s guide shows 3 cm of thread beyond the external os. Ask about pain or dizziness. Ask your instructor to assess persistent symptoms.', ['supervised']),
     ]),
     group('closing', 'Penutupan', 'Closure', [
       step('aftercare', 'Bahas perubahan yang mungkin terjadi dan kapan mencari bantuan', 'Discuss expected changes and when to seek care',
@@ -387,6 +389,7 @@ const iud = {
   references: [
     ...contraception,
     ref('CDC · Intrauterine contraception and placement', 'https://www.cdc.gov/contraception/hcp/usspr/intrauterine-contraception.html'),
+    ref('FDA · Paragard Classic copper IUD prescribing information', 'https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/018680s077lbl.pdf'),
   ],
 };
 
@@ -399,8 +402,8 @@ const apn = {
   age: 27,
   complaint: 'Kontraksi teratur menjelang persalinan cukup bulan.',
   complaintEn: 'Regular contractions near term.',
-  brief: 'Skenario maneken untuk asuhan persalinan normal (APN). Latih dukungan ibu, kesiapan alat, pemantauan, keputusan untuk meminta bantuan, dan perawatan awal ibu serta bayi. Tahapan disederhanakan untuk latihan.',
-  briefEn: 'A manikin scenario for normal childbirth care. Rehearse support, equipment readiness, monitoring, decisions to call for help, and early care of the mother and baby. Stages are simplified for practice.',
+  brief: 'Latih asuhan persalinan normal pada maneken. Siapkan perlengkapan ibu dan bayi, lalu latih pengeringan, penilaian napas, dan penjagaan suhu bayi baru lahir.',
+  briefEn: 'Rehearse normal childbirth care on a manikin. Prepare maternal and newborn equipment, then practise drying, breathing assessment and keeping the newborn warm.',
   opening: 'Kontraksinya semakin teratur. Saya ingin pasangan saya boleh mendampingi.',
   openingEn: 'The contractions are becoming more regular. I’d like my partner to stay with me.',
   kind: 'procedure',
@@ -444,17 +447,17 @@ const apn = {
     ]),
     group('procedure', 'Simulasi kelahiran dan asuhan segera', 'Simulated birth and immediate care', [
       step('readiness', 'Cek kesiapan perawatan ibu dan bayi', 'Check maternal and newborn care readiness',
-        'Pastikan perlengkapan tersedia dan tim siap membantu bila kondisi berubah.',
-        'Confirm that supplies are ready and the team can assist if the situation changes.', ['hygiene', 'review-status']),
+        'Siapkan kain kering dan hangat, perlengkapan persalinan dan sarana resusitasi. Bahas siapa yang akan memanggil bantuan bila diperlukan.',
+        'Prepare warm dry towels, birth supplies and resuscitation equipment. Agree who will call for help if needed.', ['hygiene', 'review-status']),
       step('second-stage', 'Kenali kala dua dan dukung pilihan posisi ibu', 'Recognize the second stage and support the mother’s position choice',
         'Tinjau tanda kala dua bersama pembimbing. Lindungi kenyamanan, dukung pilihan posisi dan berikan penjelasan sebelum tindakan.',
         'Review second-stage signs with the instructor. Protect comfort, support position choice, and explain before taking action.', ['review-status', 'support']),
       step('supervised', 'Jalankan alur kelahiran dengan instruktur', 'Run the birth sequence with the instructor',
         'Gunakan maneken dan protokol laboratorium, sambil melindungi privasi dan menjaga komunikasi.',
         'Use the manikin and local laboratory protocol while protecting privacy and maintaining communication.', ['consent', 'readiness', 'escalation', 'second-stage']),
-      step('newborn', 'Nilai napas dan jaga kehangatan bayi', 'Assess newborn breathing and maintain warmth',
-        'Penilaian napas menentukan kebutuhan bantuan. Pada bayi stabil, dukung pengeringan dan kontak kulit ke kulit sesuai kondisi.',
-        'Breathing assessment guides the need for help. For a stable baby, support drying and skin-to-skin care as appropriate.', ['supervised']),
+      step('newborn', 'Keringkan bayi dan nilai napasnya', 'Dry the newborn and assess breathing',
+        'Keringkan segera sambil memperhatikan napas. Ganti kain basah. Bila bayi stabil, lanjutkan kontak kulit ke kulit dan selimuti. Hindari pengisapan rutin. Bila bayi tidak bernapas atau megap-megap, panggil bantuan segera dan ikuti protokol resusitasi.',
+        'Dry promptly while checking breathing. Replace the wet towel. If the newborn is well, keep them warm skin-to-skin. Avoid routine suction. If breathing is absent or gasping, call for help immediately and follow the resuscitation protocol.', ['supervised']),
       step('maternal', 'Pantau ibu dan fase keluarnya plasenta', 'Monitor the mother and the placental stage',
         'Tinjau perdarahan dan kondisi ibu serta ikuti protokol untuk tata laksana kala tiga.',
         'Review bleeding and maternal status and follow the local protocol for third-stage management.', ['supervised']),
@@ -469,9 +472,11 @@ const apn = {
     ]),
   ],
   references: [
-    ref('Kementerian Kesehatan RI · Kurikulum pelatihan Asuhan Persalinan Normal', 'https://siakpel.kemkes.go.id/upload/akreditasi_kurikulum/kurikulum-1-36363534-3137-4738-b430-363232393032.pdf'),
+    ref('Kementerian Kesehatan RI · Pelatihan klinik Asuhan Persalinan Normal (2024)', 'https://ditmutunakes.kemkes.go.id/index.php/detail-kurikulum-pelatihan/pelatihan-klinik-asuhan-persalinan-normal-bagi-dokter-bidan-dan-perawat-di-fasilitas-pelayanan-kesehatan/4d7a557a4e544d774d7a51744d7a677a4f4330304e544d314c5749324d7a51744d7a557a4d444d774d7a4d7a4f444d30'),
     ref('WHO · Labour Care Guide implementation resources', 'https://www.who.int/publications/i/item/9789240109346'),
-    ref('WHO · Essential newborn care', 'https://www.who.int/teams/maternal-newborn-child-adolescent-health-and-ageing/newborn-health/essential-newborn-care'),
+    ref('WHO · Early essential newborn care, second edition', 'https://www.who.int/publications/i/item/9789290619659'),
+    reproductivePolicy,
+    ref('AHA/AAP · 2025 Neonatal Resuscitation guidelines', 'https://cpr.heart.org/en/resuscitation-science/cpr-and-ecc-guidelines/neonatal-resuscitation'),
     ref('WHO · Maternal and newborn postnatal care', 'https://www.who.int/publications/i/item/9789240045989'),
   ],
 };

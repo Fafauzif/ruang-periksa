@@ -1,12 +1,12 @@
-# Ruang Periksa v4.1
+# Ruang Periksa v4.2
 
 Ruang Periksa is a bilingual OSCE simulator set in an Indonesian teaching hospital. Use the painted folder to choose a station. The desk objects also open your journal, timed circuits, flash-drills, and anatomy labs. On a phone, use the desk index. Bahasa Indonesia and English cover case briefings, patient dialogue, interactions, and feedback.
 
 ## Update an existing copy
 
-Extract `ruang-periksa-v4.1.zip` into the existing repository root and replace matching files. `package.json`, `index.html`, `api/`, and `src/` should sit at the same level as before. Run `npm ci`, `npm test`, then `npm run build` before deploying.
+Extract `ruang-periksa-v4.2.zip` into the existing repository root and replace matching files. `package.json`, `index.html`, `api/`, and `src/` should sit at the same level as before. Run `npm ci`, `npm test`, then `npm run build` before deploying.
 
-Version 4.1 uses the same attempt keys and Supabase schema as versions 2 through 4. Keep the Vercel domain and Supabase project to continue using those saves. A project that has deployed both included SQL migrations needs no new migration.
+Version 4.2 uses the same attempt keys and Supabase schema as earlier versions. Keep the Vercel domain and Supabase project to continue using those saves. A project that has deployed both included SQL migrations needs no new migration.
 
 ## Stations
 
@@ -27,6 +27,20 @@ The 11 new examination stations each have at least two fictional patient charts.
 - **Clinical labs** include fetal orientation and cardinal movements of labour, plus uterine, adnexal, ligament and arterial anatomy. The atlas meshes, texture maps, and Three.js code load on demand. Each lab has an interactive 2D fallback for unsupported WebGL, failed model loads, or reduced-motion preferences.
 
 The journal keeps each station's score, mode and whether a timed checklist was opened. Use **Needs practice** to retry a criterion. Circuit progress and flash-drill results stay in browser storage for the current account or guest session. Signed-in station attempt records can sync through Supabase.
+
+## Guided procedure bench
+
+Open **Meja alat / Procedure bench** in Implant, IUD, or APN. Complete the clinical preparation, then follow Kak Bidan through the tabletop stages. Use a mouse or finger on the active training mat, or use the labelled keyboard controls beneath it. Outside the mat, the workspace scrolls normally. In sorting trays, select an item and its destination or briefly hold the item and drag it.
+
+Your rubric still records the original clinical actions. Tabletop progress and precision grades are saved with the attempt. A retry resets the relevant move and leaves completed work in place. When Ibu Nisa asks to pause, the inserter stays at its current position until you stop, check her comfort, and receive fresh consent. The practice scorecard shows one to three stars after closure. The elapsed clock tracks practice time, and the result is based on accuracy and retries.
+
+## Procedure lab references
+
+The workbench teaches supervised manikin practice. Its precision meter and star rating describe performance in the simulation. For patient care, use the instructions for the device in use, your facility protocol and training under a qualified supervisor. The Indonesian regulatory reference is Permenkes No. 2 Tahun 2025 on reproductive health services. It revoked Permenkes No. 21 Tahun 2021. [Kementerian Kesehatan RI](https://jdih.kemkes.go.id/documents/peraturan-menteri-kesehatan-nomor-2-tahun-2025) · [JDIH BPK](https://peraturan.bpk.go.id/Details/314519/permenkes-no-21-tahun-2021)
+
+- **Implant.** The teaching model uses the single-rod etonogestrel location over the triceps, approximately 8–10 cm proximal to the medial epicondyle and 3–5 cm posterior to the biceps–triceps groove. Check both ends by palpation once placed. [FDA Nexplanon label](https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/021529s028lbl.pdf)
+- **Copper IUD.** The manikin sounds to 7 cm. Its trim guide is 3 cm beyond the external os. The Paragard Classic label specifies a 6–9 cm sounding range for interval placement and 3–4 cm of thread protruding into the vagina. Adjust to the individual measurement and device instructions, and pause when the patient asks. [FDA Paragard Classic label](https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/018680s077lbl.pdf)
+- **APN.** Prompt drying and breathing assessment guide care. Keep a well newborn warm skin-to-skin and avoid routine suction. Call for help immediately if the newborn is not breathing or is gasping, and follow the resuscitation protocol. [WHO early essential newborn care](https://www.who.int/publications/i/item/9789290619659) · [AHA/AAP neonatal resuscitation](https://cpr.heart.org/en/resuscitation-science/cpr-and-ecc-guidelines/neonatal-resuscitation)
 
 ## Run locally
 
@@ -85,7 +99,7 @@ Test configured services with a dedicated account and synthetic input. Sign in, 
 
 ## Maintain cases
 
-Clinical station definitions live in `src/cases.js`, `src/neuro-cases.js`, `src/obgyn-cases.js`, `src/extra-cases.js`, and the cranial station data under `src/`. Encounter variations live in `src/variants.js`. The assessment rules are in `src/assessment.js`, procedure activities in `src/procedures.js`, and coach material in `src/coaching.js`. Keep case, action, and intent IDs stable so older attempts remain readable. Add new fictional patient facts as approved replies in each supported language. Keep exam results in the authored action data so the dialogue model cannot change what the player observes. Use the station's references when revising its practice checklist.
+Clinical station definitions live in `src/cases.js`, `src/neuro-cases.js`, `src/obgyn-cases.js`, `src/extra-cases.js`, and the cranial station data under `src/`. Encounter variations live in `src/variants.js`. The assessment rules are in `src/assessment.js`, the procedure rubric bridge in `src/procedures.js`, tactile controls in `src/procedures-games.js` and `src/procedures-game-stage.js`, and coach material in `src/coaching.js`. Keep case, action, and intent IDs stable so older attempts remain readable. Add new fictional patient facts as approved replies in each supported language. Keep exam results in the authored action data so the dialogue model cannot change what the player observes. Use the station's references when revising its practice checklist.
 
 ## Verification
 

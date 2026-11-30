@@ -14,6 +14,10 @@ const cues = {
   complete: { frequencies: [392, 494, 587], duration: 0.26, level: 0.023 },
   bell: { frequencies: [660, 990, 1320], duration: 0.68, level: 0.055 },
   paper: { frequencies: [330], duration: 0.09, level: 0.013 },
+  'step-ok': { frequencies: [523.25, 659.25], spacing: 0.068, duration: 0.17, level: 0.027, wave: 'triangle' },
+  snip: { frequencies: [1046.5, 1480], duration: 0.065, attack: 0.004, level: 0.021, wave: 'triangle' },
+  'gentle-warn': { frequencies: [329.63, 293.66], spacing: 0.05, duration: 0.105, attack: 0.005, level: 0.017, wave: 'triangle' },
+  'star-win': { frequencies: [523.25, 659.25, 783.99], spacing: 0.08, duration: 0.31, level: 0.036, wave: 'triangle' },
 };
 
 function stopAnimations() {
@@ -86,24 +90,24 @@ export async function playCue(kind) {
     const start = context.currentTime;
     if (start < nextCueAt) return;
     nextCueAt = start + 0.06;
-    const { frequencies, duration, level } = cues[kind];
-    const envelope = context.createGain();
-    envelope.connect(context.destination);
-    envelope.gain.setValueAtTime(0.0001, start);
-    envelope.gain.exponentialRampToValueAtTime(level / frequencies.length, start + 0.015);
-    envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    let remaining = frequencies.length;
-    for (const frequency of frequencies) {
+    const { frequencies, duration, level, attack = 0.015, spacing = 0, wave = 'sine' } = cues[kind];
+    for (const [index,frequency] of frequencies.entries()) {
+      const begins = start + spacing * index;
+      const envelope = context.createGain();
+      envelope.connect(context.destination);
+      envelope.gain.setValueAtTime(0.0001, begins);
+      envelope.gain.exponentialRampToValueAtTime(level / frequencies.length, begins + attack);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, begins + duration);
       const oscillator = context.createOscillator();
-      oscillator.type = 'sine';
+      oscillator.type = wave;
       oscillator.frequency.value = frequency;
       oscillator.connect(envelope);
       oscillator.onended = () => {
         oscillator.disconnect();
-        if (--remaining === 0) envelope.disconnect();
+        envelope.disconnect();
       };
-      oscillator.start(start);
-      oscillator.stop(start + duration);
+      oscillator.start(begins);
+      oscillator.stop(begins + duration);
     }
   } catch {
     // Audio may be unavailable or blocked. Controls work silently in that case.
