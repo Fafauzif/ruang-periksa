@@ -88,7 +88,10 @@
   perspective: 440px;
 }
 
-.desk-object:is(:hover,:focus-visible,.is-opening) { z-index: 3; }
+.desk-object:is(:hover,:focus-visible,.is-opening) {
+  z-index: 3;
+  filter: drop-shadow(0 8px 14px rgb(17 24 21 / .36));
+}
 .desk-object::before {
   content: '';
   position: absolute;
@@ -99,24 +102,15 @@
   transition: opacity var(--motion);
 }
 .desk-object:is(:hover,:focus-visible,.is-opening)::before { opacity: 1; }
-.desk-slice, .desk-page {
+.desk-slice {
   position: absolute;
   inset: 0;
-  transform-origin: 48% 82%;
+  transform-origin: 50% 82%;
   clip-path: var(--cut);
   pointer-events: none;
-  transition: transform var(--motion), filter var(--motion), opacity var(--motion);
-}
-
-.desk-slice {
+  transition: transform var(--motion), filter var(--motion);
   background: url('/art/nurses-station.webp') calc(100% * var(--fx)) calc(100% * var(--fy)) /
     calc(100% / var(--sw)) calc(100% / var(--sh)) no-repeat;
-}
-
-.desk-page {
-  opacity: 0;
-  background: repeating-linear-gradient(9deg, transparent 0 8px, rgb(95 71 43 / .17) 9px 10px, transparent 11px 16px),
-    linear-gradient(150deg, #fff8e4, #e5c787 90%);
 }
 
 .desk-object:is(:hover,:focus-visible) .desk-slice {
@@ -125,8 +119,10 @@
 }
 
 .desk-object:active .desk-slice { transform: translateY(1px) rotate(-.2deg); }
-.desk-object.is-opening .desk-slice { transform: translateY(-9px) rotateX(67deg) rotateZ(-2deg); filter: brightness(1.13); }
-.desk-object.is-opening .desk-page { opacity: 1; transform: translateY(-3px); }
+.desk-object.is-opening .desk-slice {
+  transform: translateY(-7px) scale(1.025) rotate(-1.2deg);
+  filter: brightness(1.12) saturate(1.06);
+}
 
 .desk-label {
   position: absolute;

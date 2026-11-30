@@ -48,7 +48,6 @@ export function renderDesk({ L, labels, btn, icon, escape }, { active, last } = 
       <nav class="desk-objects" aria-label="${L('Benda di meja jaga', 'Nurses’ desk objects')}">
         ${destinations.map(({ id, name, action, box, cut, extra }) => `
           <button type="button" class="desk-object desk-${id}" style="${sliceStyle(box, cut)}" data-act="${action}"${extra}>
-            ${id === 'files' || id === 'book' ? '<b class="desk-page" aria-hidden="true"></b>' : ''}
             <i class="desk-slice" aria-hidden="true"></i>
             <span class="desk-pin" aria-hidden="true"></span>
             <span class="desk-label">${escape(name)}</span>
@@ -102,7 +101,7 @@ export function bindDesk(desk) {
       openTimer = undefined;
       if (button.isConnected && !document.querySelector('dialog[open]')) button.click();
       stopOpening();
-    }, 260);
+    }, 140);
   });
   desk.addEventListener('keydown', event => {
     if (event.key === 'Escape' && index?.open) {
