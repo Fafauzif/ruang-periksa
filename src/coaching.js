@@ -485,7 +485,7 @@ export async function askCoach(caseData, fields = {}) {
     ? rows.map(({ id, status }) => ({ id, status }))
     : [];
   if (kind === 'debrief' && !criteria.length) return fallback;
-  const deadline = AbortSignal.timeout(7000);
+  const deadline = AbortSignal.timeout(12000);
   try {
     const response = await fetch('/api/coach', {
       method: 'POST',

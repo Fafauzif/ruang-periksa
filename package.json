@@ -1,7 +1,7 @@
 {
   "name": "ruang-periksa",
   "private": true,
-  "version": "4.0.0",
+  "version": "4.1.0",
   "type": "module",
   "engines": {
     "node": ">=22.12.0"
@@ -19,7 +19,8 @@
     "@google/genai": "^3.6.1",
     "@supabase/supabase-js": "^2.89.0",
     "lucide-static": "^0.562.0",
-    "three": "^0.181.2"
+    "three": "^0.181.2",
+    "three-mesh-bvh": "0.9.3"
   },
   "devDependencies": {
     "vite": "^7.3.0"

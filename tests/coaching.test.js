@@ -85,7 +85,7 @@ test('browser validates selected IDs, uses only reviewed teaching text, and fall
   assert.equal((await askCoach(iud, {...fields,text:'What if she asks to pause?'})).topic, 'iud-pause');
 });
 
-test('coach requires an invited authenticated user and claims the existing daily chat quota', async t => {
+test('coach authenticates and charges the shared quota after returning a useful selection', async t => {
   const environment = {SUPABASE_URL:'https://practice.test', SUPABASE_SERVICE_ROLE_KEY:'service-test',
     AI_ALLOWED_USER_IDS:'75b1c200-6bb6-4250-8516-af192cb06b6e', OPENROUTER_API_KEY:'openrouter-test'};
   const previous = Object.fromEntries(Object.keys(environment).map(key => [key, process.env[key]]));
@@ -97,7 +97,8 @@ test('coach requires an invited authenticated user and claims the existing daily
   });
   Object.assign(process.env, environment);
   const calls = [];
-  let quota = false;
+  const quota = true;
+  let providerSelection = {topic:'cn8-hearing'};
   t.mock.method(globalThis, 'fetch', async (input, init) => {
     const url = new URL(typeof input === 'string' ? input : input.url ?? input);
     calls.push(url.pathname);
@@ -107,7 +108,7 @@ test('coach requires an invited authenticated user and claims the existing daily
       return Response.json(quota);
     }
     assert.equal(url.hostname, 'openrouter.ai');
-    return Response.json(reply({topic:'cn8-hearing'}));
+    return Response.json(reply(providerSelection));
   });
   const run = async (token, method = 'POST') => {
     const res = {setHeader(){},end(value){this.body=JSON.parse(value);}};
@@ -121,13 +122,13 @@ test('coach requires an invited authenticated user and claims the existing daily
   assert.equal((await run(null, 'GET')).statusCode, 405);
   assert.equal((await run(null)).statusCode, 401);
   assert.deepEqual(calls, []);
-  assert.equal((await run('test.jwt')).statusCode, 429);
-  assert.deepEqual(calls.splice(0), ['/auth/v1/user','/rest/v1/rpc/claim_ruang_periksa_ai_quota']);
-  quota = true;
   const result = await run('test.jwt');
   assert.equal(result.statusCode, 200);
   assert.deepEqual(result.body, {source:'ai',topic:'cn8-hearing'});
-  assert.deepEqual(calls, ['/auth/v1/user','/rest/v1/rpc/claim_ruang_periksa_ai_quota','/api/v1/chat/completions']);
+  assert.deepEqual(calls.splice(0), ['/auth/v1/user','/api/v1/chat/completions','/rest/v1/rpc/claim_ruang_periksa_ai_quota']);
+  providerSelection = {topic:'unknown'};
+  assert.deepEqual((await run('test.jwt')).body, {source:'local'});
+  assert.deepEqual(calls.splice(0), ['/auth/v1/user','/api/v1/chat/completions']);
 });
 
 test('full bilingual cranial nerve names route to authored tutor topics', () => {

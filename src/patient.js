@@ -48,10 +48,10 @@ export const topicDescriptions = {
   greeting: 'A greeting or polite introduction.',
   gestation: 'Gestational age, due date, or dating scan.',
   fetal_movement: 'The frequency, pattern or change in fetal movements.',
-  obstetric_warning: 'Vaginal bleeding during pregnancy, possible fluid leakage or contractions.',
+  obstetric_warning: 'Vaginal bleeding during pregnancy, fluid leakage, contractions, or a broader review including urinary, bowel, chest and breathing symptoms.',
   upper_abdominal_pain: 'Epigastric or right upper quadrant pain, including pain under the ribs in pregnancy.',
   swelling: 'New swelling of the face, hands, ankles or feet.',
-  neurologic: 'Red flags including sudden onset, acute weakness, speech changes, double vision, seizures, fever or neck stiffness.',
+  neurologic: 'Red flags including sudden onset, head injury, rash, sensitivity to light, weakness, speech change, double vision, seizures, fever or neck stiffness.',
   family_history: 'Medical or pregnancy conditions in family members.',
   social: 'Home support, safety, or domestic circumstances.',
   chaperone: 'Offers or asks about a trained clinical chaperone.',
@@ -60,6 +60,14 @@ export const topicDescriptions = {
   discharge: 'Vaginal or nipple discharge.',
   neck: 'Risks for positional testing such as neck problems, pain, injury, restricted movement or surgery.',
   bladder: 'Bladder or bowel disturbance, or saddle numbness in a patient with leg symptoms.',
+  allergies: 'Allergies or sensitivity to latex, lubricant, or supplies and products the clinician plans to use.',
+  bleeding_counsel: 'The clinician explains expected changes to menstrual bleeding after the contraceptive implant.',
+  bleeding_safety: 'The clinician discusses how to seek care if bleeding is heavy, prolonged or unacceptable after the implant.',
+  alternatives: 'The clinician offers alternative contraception or discusses reassessing a method according to what the patient prefers.',
+  privacy: 'The clinician offers to speak privately or acknowledges that the patient decides for herself.',
+  pain_plan: 'The clinician discusses comfort, pain management, or explicitly agrees how the patient can signal for a pause.',
+  companion: 'Asking who the mother wants present or explaining arrangements for a birth companion.',
+  fetal_status: 'Fetal movements or a change noticed during labour.',
 };
 
 const patterns = [
@@ -68,6 +76,11 @@ const patterns = [
   ['identity', /\b(?:nama|umur|usia|tanggal lahir|tahun lahir|your name|name|age|old|date of birth|dob)\b/u],
   ['occupation', /\b(?:pekerjaan|bekerja|kerja|kerjanya|occupation|job|your work|do for work|do for a living)\b/u],
   ['medications', /\b(?:obat|alergi|medications?|medicines?|allerg(?:y|ies|ic))\b/u],
+  ['allergies', /\b(?:alergi|lateks|latex|pelumas|lubricants?|allerg(?:y|ies|ic))\b/u],
+  ['gestation', /\b(?:berapa (?:bulan|minggu)|usia kandungan|hpl|weeks pregnant|gestation(?:al age)?|due date|months pregnant)\b/u],
+  ['bleeding_safety', /\b(?:perdarahan (?:banyak|berat|berkepanjangan)|haid berkepanjangan|heavy or prolonged bleeding|heavy bleeding|prolonged bleeding|(?:flek|haid|bleeding).{0,32}(?:hubungi|kontak|kembali|contact|call|return))\b/u],
+  ['bleeding_counsel', /\b(?:pola haid|perubahan haid|perubahan perdarahan|perdarahan|flek|spotting|periods? (?:might |can |may )?change|period changes|changes? to (?:my |your )?periods?|bleeding patterns?|irregular bleeding|bleeding)\b/u],
+  ['explanation', /\b(?:saya (?:akan|ingin|bisa).{0,22}(?:jelaskan|terangkan|bahas)|let me explain|i (?:will| ll| can| d like to) explain|i can tell you about)\b/u],
   ['history', /\b(?:riwayat|medical history|family history|pernah.{0,20}(?:kejadian|sakit|stroke|serupa)|darah tinggi|diabetes|hypertension|hospitali[sz]ed|kehamilan sebelumnya)\b/u],
   ['vision', /\b(?:penglihatan|kacamata|mata|buram|ganda|do(?:u)?ble vision|eyes?|eyesight|vision|glasses)\b/u],
   ['hearing', /\b(?:pendengaran|telinga|dengar|berdenging|hearing|tinnitus|ear|dizzy|pusing|berputar)\b/u],
@@ -79,9 +92,15 @@ const patterns = [
   ['concerns', /\b(?:khawatir|cemas|takut|worried|concern(?:ed|s)?|afraid)\b/u],
   ['explanation', /\b(?:saya akan.{0,32}(?:periksa|memeriksa|cek|menilai)|i(?: am| m| will| ll) (?:going to )?(?:examine|check|test|assess))\b/u],
   ['symptoms', /\b(?:keluhan|lemas|lemah|kelemahan|kenapa.{0,15}datang|alasan datang|apa yang dirasakan|symptoms?|weak(?:ness)?|what brings you|why.{0,15}(?:here|come)|main concern)\b/u],
-  ['greeting', /^(?:halo|hai|selamat (?:pagi|siang|sore)|hello|hi|good (?:morning|afternoon|evening))(?:\s+(?:ibu|pak|bapak|bu|dok|there))?$/u],
+  ['greeting', /^(?:halo|hai|selamat (?:pagi|siang|sore|malam)|assalamualaikum|hello|hi|good (?:morning|afternoon|evening))(?:\s+(?:ibu|pak|bapak|bu|dok|there))?$/u],
 ];
 
+const greeting = {
+  id: ['Halo, Dok.', 'Iya, halo, Dok.'],
+  en: ['Hello, Doctor.', 'Hi again, Doctor.'],
+};
+
+const acknowledgeSalaam = 'Waalaikumsalam, Dok.';
 const clarify = {
   id: 'Maaf, Dok, pertanyaannya belum saya pahami. Bisa ditanya satu per satu?',
   en: 'Sorry, I didn’t quite follow. Could you ask me one thing at a time?',
@@ -99,13 +118,14 @@ function normalize(text = '') {
 export function patientLanguage(text, language) {
   if (language === 'id' || language === 'en') return language;
   const normalized = normalize(text);
-  const english = [...normalized.matchAll(/\b(?:the|you|your|when|what|did|have|which|feel|today|please|can|could|would|does|do|may|i|how)\b/gu)].length;
+  const english = [...normalized.matchAll(/\b(?:the|you|your|when|what|did|have|which|feel|today|please|can|could|would|does|do|may|i|how|hello|hi|good morning|good afternoon|good evening|pregnant|bleeding|allergies)\b/gu)].length;
   const indonesian = [...normalized.matchAll(/\b(?:ibu|bu|pak|bapak|anda|saya|apa|yang|kapan|sejak|berapa|sudah|boleh|mau|nggak|tidak|lemas|dok|kenapa|ada)\b/gu)].length;
   return english > indonesian ? 'en' : 'id';
 }
 
 export function allowedIntents(caseData) {
-  return Object.keys(caseData?.topics ?? {}).filter(key => key !== 'wrong_side' && /^[a-z_]+$/.test(key));
+  if (!caseData?.topics) return [];
+  return [...new Set([...Object.keys(caseData.topics), 'greeting'])].filter(key => key !== 'wrong_side' && /^[a-z_]+$/.test(key));
 }
 
 export function cleanIntents(caseData, candidate) {
@@ -146,7 +166,7 @@ export function localIntents(caseData, { text, context } = {}) {
     return topic && pattern.test(normalized) ? [topic] : [];
   });
   for (const key of valid) {
-    const words = caseData.topics[key].keywords;
+    const words = caseData.topics[key]?.keywords;
     if (Array.isArray(words) && words.some(word => normalize(word) && (' ' + normalized + ' ').includes(' ' + normalize(word) + ' '))) {
       matches.push(key);
     }
@@ -158,9 +178,19 @@ export function localIntents(caseData, { text, context } = {}) {
     upper_abdominal_pain: ['pain'],
     neck: ['pain'],
     bladder: ['pain'],
+    allergies: ['medications'],
+    obstetric_warning: ['pain'],
+    neurologic: ['pain', 'symptoms'],
+    pain_plan: ['pain'],
+    bleeding_safety: ['onset', 'bleeding_counsel'],
+    bleeding_counsel: ['onset'],
+    explanation: ['symptoms'],
   };
   const suppressed = new Set(matched.flatMap(key => duplicate[key] || []));
   const topics = matched.filter(key => !suppressed.has(key));
+  if (topics.includes('explanation') && topics.includes('consent')) {
+    return ['explanation', 'consent', ...topics.filter(key => !['explanation', 'consent'].includes(key))].slice(0, 3);
+  }
   if (topics.length) {
     const contextual = ['onset', 'pain', 'function', 'laterality', 'history', 'medications'].some(key => topics.includes(key));
     return topics.filter(key => !(contextual && ['symptoms', 'complaint', 'chief_complaint'].includes(key))).slice(0, 3);
@@ -170,19 +200,29 @@ export function localIntents(caseData, { text, context } = {}) {
   return [];
 }
 
-function firstReply(caseData, intent, language) {
-  const options = caseData?.topics?.[intent]?.[language];
-  return Array.isArray(options) ? options.find(line => typeof line === 'string' && line.trim()) : undefined;
+function authoredReply(caseData, intent, language, turn = 0) {
+  const options = caseData?.topics?.[intent]?.[language] ?? (intent === 'greeting' ? greeting[language] : []);
+  if (!Array.isArray(options)) return undefined;
+  const lines = options.filter(line => typeof line === 'string' && line.trim());
+  return lines[turn % lines.length];
 }
 
-export function patientReply(caseData, { text, language, intents, source = 'local' }) {
+function turnOf(context, intent) {
+  const count = context?.intentCounts?.[intent];
+  if (Number.isSafeInteger(count) && count >= 0) return count;
+  return Number((Array.isArray(context?.askedIntents) && context.askedIntents.includes(intent)) || context?.lastIntent === intent);
+}
+
+export function patientReply(caseData, { text, language, intents, source = 'local', context }) {
   const lang = patientLanguage(text, language);
   const topicIds = requestsGameAnswer(text) ? [] : cleanIntents(caseData, intents) || [];
-  const side = sideOf(normalize(text));
+  const normalized = normalize(text);
+  const side = sideOf(normalized);
   const relatesToWeakness = topicIds.some(key => ['onset', 'symptoms', 'complaint', 'chief_complaint', 'laterality', 'function'].includes(key));
   const contradictsCase = side && caseData?.affectedSide && side !== caseData.affectedSide && relatesToWeakness;
-  const correction = contradictsCase ? firstReply(caseData, 'wrong_side', lang) : undefined;
-  const answers = topicIds.map(intent => firstReply(caseData, intent, lang)).filter(Boolean);
+  const correction = contradictsCase ? authoredReply(caseData, 'wrong_side', lang) : undefined;
+  const answers = topicIds.map(intent => intent === 'greeting' && normalized.startsWith('assalamualaikum')
+    ? acknowledgeSalaam : authoredReply(caseData, intent, lang, turnOf(context, intent))).filter(Boolean);
   const selected = [...new Set([correction, ...answers].filter(Boolean))];
   return {
     text: (selected.join(' ') || (requestsGameAnswer(text) ? withheld[lang] : clarify[lang])),
@@ -195,13 +235,60 @@ export function patientReply(caseData, { text, language, intents, source = 'loca
 export function resolveLocal(caseData, { text, intent, language, context } = {}) {
   const explicit = allowedIntents(caseData).includes(intent);
   const intents = explicit ? [intent] : localIntents(caseData, { text, context });
-  return patientReply(caseData, { text, language, intents });
+  return patientReply(caseData, { text, language, intents, context });
+}
+
+const openingTopics = ['identity', 'symptoms', 'complaint', 'chief_complaint', 'concerns', 'history', 'onset'];
+const historyTopics = ['onset', 'gestation', 'pain', 'vision', 'upper_abdominal_pain', 'fetal_movement', 'obstetric_warning',
+  'swelling', 'neurologic', 'history', 'medications', 'allergies', 'function', 'laterality', 'hearing', 'bleeding', 'pregnancy',
+  'discharge', 'fetal_status', 'concerns'];
+const counselTopics = ['privacy', 'pain_plan', 'companion', 'explanation', 'chaperone', 'alternatives', 'consent',
+  'bleeding_counsel', 'bleeding_safety'];
+
+export function nextSuggestions(caseData, attempt = {}, { guided = true } = {}) {
+  const { lastIntent, lastSpeech, askedIntents = [], done, explainedInDialogue } = attempt;
+  const used = new Set(Array.isArray(askedIntents) ? askedIntents : []);
+  if (lastIntent) used.add(lastIntent);
+  const candidates = (caseData?.suggestions ?? []).filter(item => !used.has(item.intent) && (guided || !item.coach));
+  if (!candidates.length) return [];
+
+  const speech = normalize(lastSpeech?.text ?? (typeof lastSpeech === 'string' ? lastSpeech : ''));
+  const hasAsked = topics => topics.some(intent => used.has(intent));
+  let priority = openingTopics;
+  if (lastIntent === 'explanation') {
+    priority = ['consent', 'bleeding_safety', 'pain_plan', 'chaperone', ...historyTopics, ...counselTopics];
+  } else if (guided && lastIntent === 'bleeding_counsel') {
+    priority = ['bleeding_safety', 'explanation', 'alternatives', ...historyTopics, ...counselTopics];
+  } else if (guided && lastIntent === 'bleeding_safety') {
+    priority = ['explanation', 'alternatives', ...historyTopics, ...counselTopics];
+  } else if (guided && /\b(?:pola haid|perubahan haid|perdarahan|periods? (?:might |can |may )?change|changes? to my periods?|bleeding patterns?)\b/u.test(speech)
+      && candidates.some(item => ['bleeding_counsel', 'bleeding_safety'].includes(item.intent))) {
+    priority = ['bleeding_counsel', 'bleeding_safety', 'alternatives', 'explanation', ...historyTopics];
+  } else if (guided && lastIntent === 'concerns') {
+    priority = [...counselTopics, ...historyTopics];
+  } else if ((done?.explain || explainedInDialogue) && !used.has('consent')) {
+    priority = ['consent', ...counselTopics, ...historyTopics];
+  } else if (lastIntent === 'consent') {
+    priority = ['bleeding_safety', 'pain_plan', 'companion', ...historyTopics, ...counselTopics];
+  } else if (hasAsked(openingTopics.slice(1)) || hasAsked(historyTopics)) {
+    priority = [...historyTopics, ...counselTopics];
+  }
+
+  const rank = new Map();
+  priority.forEach(intent => { if (!rank.has(intent)) rank.set(intent, rank.size); });
+  const ordered = candidates.sort((a, b) => (rank.get(a.intent) ?? rank.size) - (rank.get(b.intent) ?? rank.size));
+  const unique = new Map();
+  for (const item of ordered) {
+    if (!unique.has(item.intent)) unique.set(item.intent, item);
+  }
+  return [...unique.values()].slice(0, 5);
 }
 
 export async function sendPatient(caseData, { text, intent, model = defaultModel, language, context, accessToken, signal } = {}) {
   signal?.throwIfAborted();
   const fallback = () => resolveLocal(caseData, { text, intent, language, context });
-  if (intent || !accessToken || !text?.trim() || requestsGameAnswer(text) || text.length > maxPatientText) return fallback();
+  if (intent || !accessToken || !text?.trim() || requestsGameAnswer(text) || text.length > maxPatientText
+    || localIntents(caseData, { text, context })[0] === 'greeting') return fallback();
 
   const deadline = AbortSignal.timeout(12000);
   const requestSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
@@ -209,7 +296,14 @@ export async function sendPatient(caseData, { text, intent, model = defaultModel
     const response = await fetch('/api/patient', {
       method: 'POST',
       headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ caseId: caseData.id, text, model, language, context: { lastIntent: context?.lastIntent } }),
+      body: JSON.stringify({
+        caseId: caseData.id, text, model, language,
+        context: {
+          lastIntent: context?.lastIntent,
+          lastSpeech: typeof context?.lastSpeech?.text === 'string' ? context.lastSpeech.text.slice(0, maxPatientText) : undefined,
+          intentCounts: context?.intentCounts,
+        },
+      }),
       signal: requestSignal,
     });
     if (!response.ok) return fallback();
@@ -217,7 +311,7 @@ export async function sendPatient(caseData, { text, intent, model = defaultModel
     signal?.throwIfAborted();
     const intents = cleanIntents(caseData, data.topicIds);
     if (data.source === 'ai' && intents?.length) {
-      return patientReply(caseData, { text, language, intents, source: 'ai' });
+      return patientReply(caseData, { text, language, intents, source: 'ai', context });
     }
     return fallback();
   } catch {

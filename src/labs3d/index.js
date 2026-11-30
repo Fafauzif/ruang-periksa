@@ -21,7 +21,7 @@ function references(id, L) {
     <img class="lab-reference-plate" src="/art/${plate}.webp" alt="${alt}" loading="lazy" decoding="async"></details>`;
 }
 
-export function mountLab(host, {id, locale = 'id', reduceMotion = false, heading = true} = {}) {
+export function mountLab(host, {id, locale = 'id', reduceMotion = false, heading = true, mode} = {}) {
   if (id !== 'uterus' && id !== 'labour') throw new RangeError('Unknown clinical lab');
   const L = (idText, enText) => locale === 'en' ? enText : idText;
   const setup = id === 'uterus' ? setupUterus : setupLabour;
@@ -30,7 +30,7 @@ export function mountLab(host, {id, locale = 'id', reduceMotion = false, heading
   host.innerHTML = `<article class="clinical-lab">
     <header class="clinical-lab-heading">${heading ? `<h2>${L(...titles[id])}</h2>` : ''}<p>${L(...descriptions[id])}</p></header>
     <div class="clinical-lab-grid"><section class="lab-visual"><div class="lab-stage-heading">
-      <span data-lab-mode>${L('Skema 2D','2D diagram')}</span><button type="button" class="lab-action" data-lab-format hidden></button>
+      <span data-lab-mode role="status">${L('Skema 2D','2D diagram')}</span><button type="button" class="lab-action" data-lab-format hidden></button>
     </div><div class="lab-scene" data-lab-scene hidden></div><div class="lab-plate" data-lab-plate></div>
     <div class="lab-orbit" data-lab-orbit></div></section><section class="lab-session" data-lab-session></section></div>
     ${references(id, L)}
@@ -43,6 +43,7 @@ export function mountLab(host, {id, locale = 'id', reduceMotion = false, heading
   let scene = null;
   let useScene = true;
   let disposed = false;
+  let controller;
   function refreshFormat() {
     const visible = scene && useScene && !reduced();
     plateHost.hidden = Boolean(visible);
@@ -58,44 +59,60 @@ export function mountLab(host, {id, locale = 'id', reduceMotion = false, heading
     plate: plateHost,
     orbit: query('[data-lab-orbit]'),
     reduced,
+    initialMode: mode,
     getScene: () => scene && useScene && !reduced() ? scene : null,
   });
   const swapFormat = () => { useScene = !useScene; refreshFormat(); lab.update(); };
   format.addEventListener('click', swapFormat);
   async function load3D() {
-    if (reduced() || scene || disposed) return;
+    if (reduced() || scene || disposed || controller) return;
+    const loading = new AbortController();
+    controller = loading;
+    sceneHost.dataset.modelState = 'loading';
     try {
       const module = id === 'uterus' ? await import('./uterus-scene.js') : await import('./labour-scene.js');
-      if (reduced() || scene || disposed) return;
+      if (reduced() || disposed || loading.signal.aborted) return;
       const mount = id === 'uterus' ? module.mountUterusScene : module.mountLabourScene;
-      scene = mount(sceneHost, {
+      const loaded = await mount(sceneHost, {
         L,
+        signal: loading.signal,
         label: L(...titles[id]),
         onPick: lab.pick,
         onLost() {
+          loading.abort();
           scene?.dispose();
           scene = null;
+          sceneHost.dataset.modelState = 'fallback';
           refreshFormat();
           lab.update();
         },
       });
+      if (reduced() || disposed || loading.signal.aborted) { loaded?.dispose(); return; }
+      scene = loaded;
+      sceneHost.dataset.modelState = scene ? 'ready' : 'fallback';
       refreshFormat();
       lab.update();
     } catch {
+      if (!loading.signal.aborted) sceneHost.dataset.modelState = 'fallback';
       scene?.dispose();
       scene = null;
-      sceneHost.replaceChildren();
       refreshFormat();
+      lab.update();
+    } finally {
+      controller = null;
+      if (loading.signal.aborted && !reduced() && !disposed && sceneHost.dataset.modelState !== 'fallback') load3D();
     }
   }
   function motionChanged() {
     if (reduced()) {
+      controller?.abort();
       lab.stop?.();
       scene?.dispose();
       scene = null;
       refreshFormat();
       lab.update();
     } else {
+      lab.update();
       load3D();
     }
   }
@@ -103,6 +120,7 @@ export function mountLab(host, {id, locale = 'id', reduceMotion = false, heading
   load3D();
   return () => {
     disposed = true;
+    controller?.abort();
     motion.removeEventListener('change', motionChanged);
     format.removeEventListener('click', swapFormat);
     lab.dispose();

@@ -1,7 +1,8 @@
 import { assessAttempt } from '../assessment.js';
 import { esc, phrase } from './base.js';
 import { neuroMap } from './neuro-map.js';
-import { fundoscopy, hearing, vestibular } from './eye-ent.js';
+import { fundoscopy, hearing, vestibular, scopePan } from './eye-ent.js';
+import { bindExamDrag } from '../exam-gestures.js';
 import { abdomen, breast, speculum } from './obgyn-exam.js';
 
 const modules = {
@@ -103,25 +104,59 @@ export function bindExamWidget(element, station, attempt, language, update, { so
   const controller = new AbortController();
   const listeners = { signal: controller.signal };
   events.set(element, controller);
-  let dragging;
-  let highlight;
-  let suppressClick = false;
+  let rotating = false;
   const submit = (id, values = {}, origin) => {
+    if (rotating) return;
     const result = applyWidgetCommand(station, attempt, language, { id, ...values });
     if (!result) return;
-    if (sound && result.sound?.bpm) playHeartRate(result.sound.bpm);
     const focus = result.focus === id && origin ? { id, origin } : result.focus;
-    update({ ...result, focus });
-  };
-
-  element.addEventListener('click', event => {
-    if (suppressClick && event.detail) {
-      suppressClick = false;
-      return;
+    function complete() {
+      rotating=false;
+      if (controller.signal.aborted || !element.isConnected) return;
+      if (sound && result.sound?.bpm) playHeartRate(result.sound.bpm);
+      update({ ...result, focus });
     }
-    const button = event.target.closest('[data-w-cmd]');
-    if (button) submit(button.dataset.wCmd, {}, button.dataset.wOrigin);
-  }, listeners);
+    const dial = result.actionId === 'collect-smear' && element.querySelector('[data-w-rotary]');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('app-reduced');
+    if (dial && !reduce) {
+      rotating=true;
+      const needle=dial.querySelector('.exam-rotary-dial');
+      const progress=dial.querySelector('progress');
+      const start=performance.now();
+      function frame(now) {
+        if (controller.signal.aborted || !element.isConnected) return;
+        const fraction=Math.min(1,(now-start)/900);
+        const turns = fraction*5;
+        needle.style.setProperty('--rotation',`${turns*360}deg`);
+        progress.value=turns;
+        if (fraction < 1) requestAnimationFrame(frame);
+        else complete();
+      }
+      requestAnimationFrame(frame);
+    } else complete();
+  };
+  bindExamDrag(element,{
+    signal:controller.signal,
+    sourceSelector:'[data-w-source],[data-w-pan]',
+    targetAt(node,source) {
+      const target=node?.closest('[data-w-drop]');
+      if (target && element.contains(target) && target.dataset.wAccept?.split(' ').includes(source.dataset.wSource)) return target;
+    },
+    drag(source,x,y) {
+      if (!source.dataset.wPan) return;
+      const [px,py]=scopePan(Number(source.dataset.scopeX),Number(source.dataset.scopeY),x/source.clientWidth,y/source.clientHeight);
+      source.style.setProperty('--scope-x',`${px}%`);
+      source.style.setProperty('--scope-y',`${py}%`);
+    },
+    drop(source,target,x,y) {
+      if (target) submit(target.dataset.wDrop, {source:source.dataset.wSource},target.dataset.wOrigin);
+      else if (source.dataset.wPan) submit(source.dataset.wPan,{x:x/source.clientWidth,y:y/source.clientHeight});
+    },
+  });
+  element.addEventListener('click', event => {
+    const button=event.target.closest('[data-w-cmd]');
+    if (button) submit(button.dataset.wCmd,{},button.dataset.wOrigin);
+  },listeners);
   element.addEventListener('input', event => {
     const node = event.target;
     const id = node.dataset.wControl;
@@ -133,42 +168,7 @@ export function bindExamWidget(element, station, attempt, language, update, { so
     const node = event.target;
     if (node.dataset.wControl) submit(node.dataset.wControl, { value: Number(node.value) });
   }, listeners);
-  element.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0) return;
-    suppressClick = false;
-    const source = event.target.closest('[data-w-source],[data-w-pan]');
-    if (!source) return;
-    dragging = { id: event.pointerId, source, x: event.clientX, y: event.clientY };
-    source.setPointerCapture?.(event.pointerId);
-  }, listeners);
-  element.addEventListener('pointermove', event => {
-    if (dragging?.id !== event.pointerId) return;
-    if (Math.hypot(event.clientX - dragging.x, event.clientY - dragging.y) < 9 && !dragging.moved) return;
-    dragging.moved = true;
-    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-w-drop]');
-    const accepts = target?.dataset.wAccept?.split(' ') ?? [];
-    highlight?.classList.remove('exam-drop-ready');
-    highlight = accepts.includes(dragging.source.dataset.wSource) ? target : undefined;
-    highlight?.classList.add('exam-drop-ready');
-  }, listeners);
-  const stopDrag = event => {
-    if (dragging?.id !== event.pointerId) return;
-    const { source, moved, x, y } = dragging;
-    dragging = undefined;
-    const target = highlight;
-    highlight?.classList.remove('exam-drop-ready');
-    highlight = undefined;
-    if (!moved || event.type !== 'pointerup') return;
-    suppressClick = true;
-    if (target && element.contains(target)) {
-      submit(target.dataset.wDrop, { source: source.dataset.wSource }, target.dataset.wOrigin);
-    } else if (source.dataset.wPan) {
-      submit(source.dataset.wPan, { x: event.clientX - x, y: event.clientY - y });
-    }
-    setTimeout(() => { suppressClick = false; }, 0);
-  };
-  element.addEventListener('pointerup', stopDrag, listeners);
-  element.addEventListener('pointercancel', stopDrag, listeners);
+
 }
 
 export function focusExamWidget(element, focus) {

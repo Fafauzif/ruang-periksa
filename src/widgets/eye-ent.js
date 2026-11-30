@@ -37,17 +37,22 @@ function pupilPicture(context) {
   return `<div class="exam-eye-pair">${eye('right')}${eye('left')}</div>`;
 }
 
+export function scopePan(x,y,dx,dy) {
+  const clamp = value => Math.max(9,Math.min(91,value));
+  return [clamp(x-dx*110),clamp(y-dy*110)];
+}
+
 function fundusView(context) {
   const { state, simulation } = context;
   const dioptres = state.dioptres ?? 10;
-  const scale = 1.2;
-  const [x, y] = targets.find(([id]) => id === state.view)?.[3] ?? [50, 50];
+  const scale = 1.48;
+  const [x, y] = state.pan ?? targets.find(([id]) => id === state.view)?.[3] ?? [50, 50];
   const plate = simulation.fundus === 'papilloedema' ? 'plate-fundus-papilloedema' : 'plate-fundus-normal';
   return `<section class="exam-subpanel">
     <header class="exam-subheading"><h4>${phrase(context, 'Oftalmoskop langsung', 'Direct ophthalmoscope')}</h4>${instrument('ophthalmoscope')}</header>
-    ${graduatedControl(context, 'dioptres', phrase(context, 'Lensa simulasi', 'Simulated lens'), dioptres, -8, 12, 1, ' D')}
+    <div class="${state.lensWarning ? 'exam-lens-warning' : ''}">${graduatedControl(context, 'dioptres', phrase(context, 'Lensa simulasi', 'Simulated lens'), dioptres, -8, 12, 1, ' D')}</div>
     <div class="exam-fundus-layout"><figure class="exam-fundus">
-      <div class="exam-scope" data-w-pan="scope-pan" style="--scope-x:${x}%;--scope-y:${y}%;--scope-scale:${scale}">
+      <div class="exam-scope" ${done(context, 'fundoscopy') ? 'data-w-pan="scope-pan"' : ''} data-scope-x="${x}" data-scope-y="${y}" style="--scope-x:${x}%;--scope-y:${y}%;--scope-scale:${scale}">
         ${done(context, 'fundoscopy')
           ? `<img src="/art/${plate}.webp" alt="${phrase(context, 'Ilustrasi fundus retina', 'Illustration of the retinal fundus')}" draggable="false">`
           : `<span class="exam-aperture ${done(context, 'red-reflex') ? 'exam-red-reflex' : ''}" aria-hidden="true"></span>`}
@@ -101,19 +106,22 @@ function applyEye(context, command) {
   if (id === 'penlight') return feedback({ ...state, tool: id }, id);
   if (id.startsWith('light-')) return flashlight(context, id);
   if (id === 'dioptres' && Number.isInteger(value) && value >= -8 && value <= 12) {
-    return feedback({ ...state, dioptres: value }, id);
+    const lensWarning = state.lensWarning === 'anterior' && value < 6 ? 'anterior' : state.lensWarning === 'retina' && Math.abs(value) > 2 ? 'retina' : '';
+    return feedback({ ...state, dioptres: value, lensWarning }, id);
   }
   if (id === 'scope-pan' && done(context, 'fundoscopy')) {
-    const target = Math.abs(y) > Math.abs(x) ? 'retinal-vessels' : x < 0 ? 'optic-disc' : 'macula';
-    return tryAction(context, target, { ...state, view: target }, target);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+    const [fromX,fromY]=state.pan ?? targets.find(([key]) => key === state.view)?.[3] ?? [50,50];
+    return feedback({ ...state, view:'', pan:scopePan(fromX,fromY,x,y) }, null);
   }
   if (!eyeActions.includes(id) || !recording(context, id)) return null;
   const dioptres = state.dioptres ?? 10;
-  if (id === 'anterior-segment' && dioptres < 6) return feedback(state, id,
+  if (id === 'anterior-segment' && dioptres < 6) return feedback({ ...state, lensWarning:'anterior' }, 'dioptres',
     phrase(context, 'Naikkan kekuatan lensa positif untuk memfokuskan segmen anterior pada model ini.', 'Use a stronger positive lens to focus the anterior segment in this model.'));
-  if ((id === 'red-reflex' || id === 'fundoscopy') && Math.abs(dioptres) > 2) return feedback(state, id,
+  if ((id === 'red-reflex' || id === 'fundoscopy') && Math.abs(dioptres) > 2) return feedback({ ...state, lensWarning:'retina' }, 'dioptres',
     phrase(context, 'Mulai dengan lensa mendekati 0 D pada mata model ini, lalu tentukan fokus.', 'Start near 0 D in this model eye, then bring the view into focus.'));
-  return tryAction(context, id, { ...state, view: targets.some(([target]) => target === id) ? id : state.view }, id);
+  const landmark=targets.find(([target]) => target === id);
+  return tryAction(context, id, { ...state, lensWarning:'', ...(landmark ? {view:id,pan:landmark[3]} : {}) }, id);
 }
 
 export const fundoscopy = {

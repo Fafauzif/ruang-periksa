@@ -1,3 +1,4 @@
+import { bindExamDrag } from './exam-gestures.js';
 import { playCue } from './effects.js';
 
 const languageText = (language, values) => values[language === 'en' ? 1 : 0];
@@ -281,7 +282,7 @@ function renderTray(task, placed, state, language, icon) {
   return `<p class="wb-cue">${safe(languageText(language, task.cue))}</p>
     <div class="wb-tools" role="group" aria-label="${languageText(language, label('Alat', 'Tools'))}">
       ${tools.map(tool => control('tool', tool, icon(equipment[tool].icon) + `<span>${toolName(tool, language)}</span>`,
-        `class="wb-tool" draggable="true" aria-pressed="${state.selected === tool}"`)).join('')}
+        `class="wb-tool" data-wb-drag aria-pressed="${state.selected === tool}"`)).join('')}
     </div>
     <div class="wb-zones" role="group" aria-label="${languageText(language, label('Tempat alat', 'Equipment areas'))}">
       ${zoneIds.map(zone => {
@@ -347,12 +348,10 @@ export function renderProcedureWorkbench(entry, attempt, language = 'id', icon =
     <h2 id="procedure-bench-title" class="wb-title" tabindex="-1">${languageText(language, label('Meja alat', 'Procedure bench'))}</h2>
     <nav class="wb-phases" aria-label="${languageText(language, label('Tahap prosedur', 'Procedure stages'))}">${nav}</nav>
     <div class="wb-body">
+      <p class="wb-status ${state.attention ? 'wb-attention' : ''}" data-workbench-status>${state.note ? safe(languageText(language, state.note)) : ''}</p>
       ${row ? renderActivity(entry, row, state, language, icon) : `<ol class="wb-steps">${group.actions.map(action => renderStep(action, attempt, allRows, language, icon)).join('')}</ol>
       ${readyToAdvance ? control('phase', next.id, safe(field(next, 'title', language)) + icon('arrow-right'), 'class="wb-primary wb-next"') : ''}`}
     </div>
-    <p class="wb-status ${state.attention ? 'wb-attention' : ''}" data-workbench-status>${state.note
-      ? safe(languageText(language, state.note))
-      : ''}</p>
   </section>`;
 }
 
@@ -362,11 +361,11 @@ export function bindProcedureWorkbench(root, entry, attempt, language, onChange)
   if (!root) return;
   const workbench = root.matches('[data-workbench]') ? root : root.querySelector('[data-workbench]');
   if (!workbench) return;
-  workbenchBindings.get(workbench)?.abort();
-  const binding = new AbortController();
-  workbenchBindings.set(workbench, binding);
-  const options = { signal: binding.signal };
   const frame = root === workbench ? root.parentElement || root : root;
+  workbenchBindings.get(frame)?.abort();
+  const binding = new AbortController();
+  workbenchBindings.set(frame, binding);
+  const options = {signal:binding.signal};
   let announcer = frame.nextElementSibling;
   if (!announcer?.hasAttribute('data-workbench-announcer')) {
     announcer = frame.ownerDocument.createElement('span');
@@ -403,27 +402,18 @@ export function bindProcedureWorkbench(root, entry, attempt, language, onChange)
     const zone = event.target.closest('[data-drop-zone]');
     if (zone) select('place', zone.dataset.dropZone);
   }, options);
-  workbench.addEventListener('dragstart', event => {
-    const tool = event.target.closest('[data-workbench-command="tool"]');
-    if (!tool || !event.dataTransfer) return;
-    event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData('text/plain', tool.dataset.workbenchValue);
-    workbench.classList.add('wb-dragging');
-  }, options);
-  workbench.addEventListener('dragend', () => workbench.classList.remove('wb-dragging'), options);
-  workbench.addEventListener('dragover', event => {
-    if (workbench.classList.contains('wb-dragging') && event.dataTransfer && event.target.closest('[data-drop-zone]')) {
-      event.preventDefault();
-      event.dataTransfer.dropEffect = 'move';
-    }
-  }, options);
-  workbench.addEventListener('drop', event => {
-    const zone = event.target.closest('[data-drop-zone]');
-    if (!zone || !event.dataTransfer || !workbench.classList.contains('wb-dragging')) return;
-    event.preventDefault();
-    workbench.classList.remove('wb-dragging');
-    select('place', zone.dataset.dropZone, event.dataTransfer.getData('text/plain'));
-  }, options);
+  bindExamDrag(frame,{
+    signal:binding.signal,
+    sourceSelector:'[data-wb-drag]',
+    highlightClass:'wb-drop-ready',
+    targetAt(node) {
+      const zone=node?.closest('[data-drop-zone]');
+      if (zone && workbench.contains(zone)) return zone;
+    },
+    drop(tool,zone) {
+      if (zone) select('place',zone.dataset.dropZone,tool.dataset.workbenchValue);
+    },
+  });
 }
 
 export function focusProcedureWorkbench(root, target) {

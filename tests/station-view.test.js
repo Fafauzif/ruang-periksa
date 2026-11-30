@@ -3,7 +3,7 @@ import test from 'node:test';
 import { assessAttempt, recordStationAction, RUBRIC_VERSION } from '../src/assessment.js';
 import { encounterById } from '../src/variants.js';
 import { artImage, cranialPlate, patientArtFor, patientRoute, recordedFindings, renderStationProgress, roomArtFor, stationDepartment } from '../src/station-view.js';
-import { renderPicker, trackForStation } from '../src/surfaces.js';
+import { renderPicker, renderPickerResults, trackForStation } from '../src/surfaces.js';
 
 const english = {L:(_id,en) => en, icon:() => '', escape:String, field:(value,key) => value[`${key}En`] ?? value[key]};
 
@@ -50,16 +50,22 @@ test('the room and patient artwork follow the encounter without losing the base 
   assert.equal(patientArtFor(encounterById.get('iud'),{workbench:{pause:'requested'}}), 'nisa-pause');
 });
 
-test('track navigation keeps all three groups and reads a new station summary in English', () => {
+test('the picker keeps an active track and searches localized station titles and clinical content', () => {
   const neuro = encounterById.get('cranial');
   const procedure = encounterById.get('implant');
   const obgyn = {id:'example-obgyn', kind:'exam', track:'obgyn', titleEn:'Antenatal visit', focusEn:'Fetal lie and presentation'};
   assert.equal(trackForStation(neuro), 'neuro');
   assert.equal(trackForStation(procedure), 'procedures');
-  const picker = renderPicker(english,{cases:[neuro,procedure,obgyn],attempts:[],recordCase:() => null});
-  for (const track of ['neuro','obgyn','procedures']) assert.match(picker,new RegExp(`href="#picker-${track}"`));
+  const options = {cases:[neuro,procedure,obgyn],attempts:[],recordCase:() => null,track:'obgyn',query:'fetal lie'};
+  const picker = renderPicker(english,options);
+  for (const track of ['neuro','obgyn','procedures']) assert.match(picker,new RegExp(`data-act="picker-track" data-id="${track}"`));
+  assert.match(picker,/data-id="obgyn" aria-pressed="true"/);
   assert.match(picker,/Fetal lie and presentation/);
   assert.match(picker,/data-id="example-obgyn"/);
+  assert.doesNotMatch(picker,/data-act="brief" data-id="cranial"/);
+  assert.match(renderPickerResults(english,{...options,query:'xxx'}),/No stations match/);
+  assert.match(renderPickerResults(english,{...options,track:'procedures',query:'',filter:'procedure'}),/data-act="brief" data-id="implant"/);
+  assert.match(renderPickerResults(english,{...options,track:'neuro',query:'',filter:'unpractised',attempts:[{endedAt:1,mode:'practice',done:{}}],recordCase:() => neuro}),/No stations match/);
 });
 
 test('the practice progress meter stays out of timed grading and the reply label reflects routing', () => {

@@ -1,145 +1,183 @@
-import { MathUtils, Quaternion, Vector3 } from 'three';
-import { createStage, ellipsoid, group, material, tube } from './renderer-utils.js';
+import { Box3, MathUtils, Quaternion, Vector3 } from 'three';
+import { createStage } from './renderer-utils.js';
+import { loadAtlasModels } from './model-assets.js';
+import { labModels, listedPlanes, locatorName, modelNode } from './model-contract.js';
+import { birthCanal } from './birth-canal.js';
 
-const maternalLeft = 1;
+const front = [3.45, 2.5, 4.65];
+const inlet = [0, -4.96, .155];
+const side = [5.9, .56, .02];
+const target = [0, .13, 0];
+const vertical = new Vector3(0, 1, 0);
 const toRadians = MathUtils.degToRad;
 
-function buildPelvis(parent) {
-  const bone = material(0xcaa779, {transparent: true, opacity: .56, depthWrite: false});
-  const rim = material(0xb38a5f, {transparent: true, opacity: .78, depthWrite: false});
-  for (const side of [-1, 1]) {
-    const shell = ellipsoid(parent, bone, [side * 1.04, .37, -.35], [.43, .92, .55]);
-    shell.rotation.z = side * -.46;
-    tube(parent, rim, [[side * .91, .45, -.53], [side * 1.16, .12, -.12], [side * .85, -.23, .55], [side * .32, -.34, .85]], .11);
-    tube(parent, bone, [[side * .32, -.34, .85], [side * .54, -.72, .57], [side * .71, -.81, .15], [side * .65, -.58, -.29], [side * .47, -.35, -.52]], .12);
+function retarget(node, id) {
+  const marker = modelNode(node, locatorName(id)) || modelNode(node, id);
+  if (marker && !marker.isMesh) return marker;
+  if (marker) {
+    const center = new Box3().setFromObject(marker).getCenter(new Vector3());
+    return { getWorldPosition: point => point.copy(center) };
   }
-  const sacrum = ellipsoid(parent, rim, [0, -.09, -.91], [.36, .69, .14]);
-  sacrum.rotation.x = -.48;
-  ellipsoid(parent, rim, [0, -.34, .86], [.34, .19, .12]);
-  const axis = material(0x427f79);
-  const inlet = group(parent);
-  tube(inlet, axis, [[1.02, .33, -.25], [.8, .32, .47], [0, .31, .76], [-.8, .32, .47], [-1.02, .33, -.25], [-.60, .34, -.70], [0, .34, -.78], [.60, .34, -.70]], .013, true);
-  return inlet;
+  return null;
 }
 
-function buildFetus(parent) {
-  const body = group(parent);
-  const skin = material(0xc38262);
-  const cheek = material(0xb7765c);
-  const hairline = material(0x8a6556);
-  const cloth = material(0x446e64);
-  const marker = material(0xf2bb64, {emissive: 0xab5226, emissiveIntensity: .22});
-  const suture = material(0x426868);
-  ellipsoid(body, skin, [0, .46, -.10], [.44, .67, .36]).rotation.x = -.23;
-  ellipsoid(body, cloth, [0, .78, -.23], [.37, .34, .32]);
-  for (const side of [-1, 1]) {
-    tube(body, skin, [[side * .32, .39, -.09], [side * .42, .2, -.27], [side * .24, .06, -.42]], .092);
-    ellipsoid(body, cheek, [side * .24, .06, -.42], [.089, .107, .08]);
-  }
-  const legs = {};
-  for (const id of ['bent', 'extended']) {
-    const limbGroup = group(body);
-    for (const side of [-1, 1]) {
-      const points = id === 'extended'
-        ? [[side * .22, .8, -.21], [side * .30, .40, -.43], [side * .26, -.32, -.53]]
-        : [[side * .22, .8, -.21], [side * .37, .52, -.46], [side * .22, .72, -.59]];
-      tube(limbGroup, skin, points, .111);
-      ellipsoid(limbGroup, cheek, points.at(-1), [.12, .079, .12]);
+function pelvisMaterials(pelvis) {
+  const surfaces = [];
+  const excluded = listedPlanes.map(id => modelNode(pelvis, `plane-${id}`));
+  const oldMaterials = new Set();
+  pelvis.traverse(mesh => {
+    if (!mesh.isMesh) return;
+    for (let node = mesh; node; node = node.parent) {
+      if (excluded.includes(node)) { mesh.userData.annotation = true; return; }
     }
-    legs[id] = limbGroup;
-  }
-  const head = group(parent);
-  head.position.set(0, -.17, .02);
-  ellipsoid(head, skin, [0, -.21, -.04], [.36, .42, .33]);
-  ellipsoid(head, cheek, [0, -.22, -.32], [.087, .057, .066]);
-  for (const side of [-1, 1]) {
-    ellipsoid(head, cheek, [side * .33, -.14, -.07], [.063, .087, .06]);
-    tube(head, hairline, [[side * .09, -.31, -.345], [side * .15, -.32, -.334], [side * .20, -.30, -.312]], .011);
-  }
-  ellipsoid(head, marker, [0, -.32, .272], [.092, .068, .021]);
-  tube(head, suture, [[0, -.32, .282], [0, -.53, .20], [0, -.622, -.04], [0, -.55, -.24], [0, -.47, -.300]], .013);
-  ellipsoid(head, material(0xffe2a7), [0, -.509, -.239], [.041, .033, .028]);
-  return {body, head, legs};
-}
-
-function setPose(fetus, head, legs, position, movement) {
-  fetus.position.set(0, 1.08, .01);
-  fetus.rotation.set(0, -toRadians(position?.angle || 0), 0);
-  fetus.scale.setScalar(.86);
-  head.rotation.set(.07, 0, 0);
-  legs.bent.visible = position?.id !== 'frank';
-  legs.extended.visible = position?.id === 'frank';
-  if (position?.type === 'breech') fetus.rotation.set(0, .27, Math.PI);
-  if (position?.type === 'transverse') fetus.rotation.set(0, -.35, Math.PI / 2);
-  if (!movement) return;
-  fetus.position.set(0, movement.y + .35, movement.z);
-  fetus.rotation.set(movement.tilt, -toRadians(movement.id === 'delivery' ? movement.rotation : -50), 0, 'YXZ');
-  const body = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), fetus.rotation.y);
-  const turned = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -toRadians(movement.rotation));
-  head.quaternion.copy(body.invert().multiply(turned));
-  head.rotateX(movement.bend);
-}
-
-function currentPose(fetus, head) {
-  return {position: fetus.position.clone(), body: fetus.quaternion.clone(), head: head.quaternion.clone()};
-}
-
-export function mountLabourScene(host, options) {
-  const stage = createStage(host, {...options, position: [3.3, 2.65, 4.65], target: [0, .08, 0]});
-  if (!stage) return null;
-  const inlet = buildPelvis(stage.scene);
-  const fetus = group(stage.scene);
-  const {body, head, legs} = buildFetus(fetus);
-  const {L} = options;
-  let showLandmarks = false;
-  let showOcciput = false;
-  let frame;
-  let currentView;
-  let moveId;
-  let positionId;
-  let positionType;
-  function updateSlice() { body.visible = currentView !== 'inlet' || positionType !== 'vertex' || Boolean(moveId); }
-  const point = (node, coordinates) => () => node.localToWorld(new Vector3(...coordinates));
-  stage.marker(L('Simfisis pubis','Pubic symphysis'), point(stage.scene, [-.25, -.36, .9]), () => showLandmarks);
-  stage.marker(L('Sakrum','Sacrum'), point(stage.scene, [.28, .08, -.98]), () => showLandmarks);
-  stage.marker(L('Oksiput','Occiput'), point(head, [.08, -.32, .30]), () => showOcciput);
-  stage.marker(L('Kiri ibu','Maternal L'), point(stage.scene, [1.28, .35, 0]), () => showLandmarks && currentView === 'inlet');
-  stage.marker(L('Kanan ibu','Maternal R'), point(stage.scene, [-1.28, .35, 0]), () => showLandmarks && currentView === 'inlet');
-  return {
-    update({position, movement, landmarks, animate}) {
-      showLandmarks = landmarks;
-      showOcciput = landmarks && position?.type === 'vertex' && !movement;
-      inlet.visible = landmarks;
-      if (movement?.id === moveId && position?.id === positionId) { updateSlice(); stage.render(); return; }
-      const interpolate = animate && movement && moveId;
-      const previous = currentPose(fetus, head);
-      moveId = movement?.id;
-      positionId = position?.id;
-      positionType = position?.type;
-      updateSlice();
-      cancelAnimationFrame(frame);
-      setPose(fetus, head, legs, position, movement);
-      if (!interpolate) { stage.render(); return; }
-      const goal = currentPose(fetus, head);
-      const start = performance.now();
-      function paint(now) {
-        const fraction = Math.min(1, (now - start) / 920);
-        const progress = MathUtils.smoothstep(fraction, 0, 1);
-        fetus.position.lerpVectors(previous.position, goal.position, progress);
-        fetus.quaternion.slerpQuaternions(previous.body, goal.body, progress);
-        head.quaternion.slerpQuaternions(previous.head, goal.head, progress);
-        stage.render();
-        if (fraction < 1) frame = requestAnimationFrame(paint);
-      }
-      paint(start);
-    },
-    dispose() { cancelAnimationFrame(frame); stage.dispose(); },
-    resize: stage.resize,
-    view(id) {
-      currentView = id;
-      updateSlice();
-      const position = id === 'inlet' ? [0, 6.0, -.06] : id === 'side' ? [5.7 * maternalLeft, .43, .02] : [3.3, 2.65, 4.65];
-      stage.view(position);
-    },
+    const center = new Box3().setFromObject(mesh).getCenter(new Vector3());
+    const wrap = source => {
+      oldMaterials.add(source);
+      const material = source.clone();
+      surfaces.push({material, center, opacity: source.opacity, transparent: source.transparent, depthWrite: source.depthWrite});
+      return material;
+    };
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(wrap) : wrap(mesh.material);
+  });
+  const retained = new Set(excluded.flatMap(object => object?.isMesh ? [object.material].flat() : []));
+  for (const material of oldMaterials) if (!retained.has(material)) material.dispose();
+  return (reveal, view) => {
+    for (const {material, center, opacity, transparent, depthWrite} of surfaces) {
+      const alpha = !reveal || view === 'inlet' ? 1 : view === 'side'
+        ? center.x > .18 ? .27 : .58
+        : center.z > .32 || center.x > .55 ? .34 : .83;
+      const nextTransparent = transparent || alpha < 1;
+      if (material.transparent !== nextTransparent) material.needsUpdate = true;
+      material.transparent = nextTransparent;
+      material.opacity = opacity * alpha;
+      material.depthWrite = alpha === 1 && depthWrite;
+    }
   };
+}
+
+function canalFor(pelvis) {
+  const knots = Array.from({length: 7}, (_, index) => modelNode(pelvis, `mark-canal-${index}`));
+  if (knots.some(node => !node)) return birthCanal();
+  return birthCanal(knots.map(node => node.getWorldPosition(new Vector3()).toArray()));
+}
+
+export async function mountLabourScene(host, options) {
+  const stage = createStage(host, {...options, position: front, target, shadow: [-1.13, 4.6, 3.8]});
+  if (!stage) return null;
+  try {
+    const [pelvis, fetus] = await loadAtlasModels(labModels.labour, options.signal);
+    stage.add(pelvis);
+    stage.add(fetus);
+    const head = modelNode(fetus, 'fetal-head');
+    const body = modelNode(fetus, 'fetal-body');
+    const bent = modelNode(fetus, 'legs-bent');
+    const extended = modelNode(fetus, 'legs-extended');
+    if (!head || !body || !bent || !extended) throw new Error('The fetal model is missing pose nodes');
+    const headRest = head.quaternion.clone();
+    const bodyYaw = new Quaternion();
+    const headYaw = new Quaternion();
+    const cranialCenter = new Vector3();
+    const canal = canalFor(pelvis);
+    const updatePelvis = pelvisMaterials(pelvis);
+    const planes = Object.fromEntries(listedPlanes.map(id => [id, modelNode(pelvis, `plane-${id}`)]));
+    const {L} = options;
+    let view = 'front';
+    let selected;
+    let labels = true;
+    let selectedPlane = '';
+    let movement = null;
+    let oldPosition;
+    let oldFrame;
+    let oldView;
+    let oldReveal;
+    const skullLabels = () => labels && selected?.type === 'vertex' && movement === null;
+    for (const id of ['os-coxae-left', 'os-coxae-right', 'sacrum', 'pubic-symphysis']) {
+      const bone = modelNode(pelvis, id);
+      if (bone) bone.userData.structureId = id;
+    }
+    const markerOwners = {'ischial-spine-left': 'os-coxae-left', 'ischial-spine-right': 'os-coxae-right', 'asis-left': 'os-coxae-left', 'asis-right': 'os-coxae-right', 'sacral-promontory': 'sacrum'};
+    const landmarks = [
+      ['pubic-symphysis', ['Simfisis pubis','Pubic symphysis'], () => labels],
+      ['sacral-promontory', ['Promontorium sakrum','Sacral promontory'], () => labels],
+      ['ischial-spine-left', ['Spina iskiadika kiri','Left ischial spine'], () => labels && (view === 'inlet' || selectedPlane === 'midpelvis'), [72, 39]],
+      ['ischial-spine-right', ['Spina iskiadika kanan','Right ischial spine'], () => labels && (view === 'inlet' || selectedPlane === 'midpelvis'), [-72, 39]],
+      ['asis-left', ['SIAS kiri','Left ASIS'], () => labels && view === 'front' && movement === null],
+      ['asis-right', ['SIAS kanan','Right ASIS'], () => labels && view === 'front' && movement === null],
+      ['coccyx', ['Koksiks','Coccyx'], () => labels && view === 'side'],
+      ['maternal-left', ['Kiri ibu','Maternal left'], () => labels && view === 'inlet'],
+      ['maternal-right', ['Kanan ibu','Maternal right'], () => labels && view === 'inlet'],
+    ];
+    for (const [id, label, condition, offset] of landmarks) {
+      const node = retarget(pelvis, id);
+      if (node) stage.marker(L(...label), node, {id: markerOwners[id] || id, condition, occlude: !id.startsWith('maternal-'), offset});
+    }
+    for (const [id, label, condition, offset] of [
+      ['occiput', ['Oksiput','Occiput'], skullLabels],
+      ['anterior-fontanelle', ['Fontanel anterior','Anterior fontanelle'], () => skullLabels() && view === 'inlet', [48, -24]],
+      ['posterior-fontanelle', ['Fontanel posterior','Posterior fontanelle'], () => skullLabels() && view === 'inlet', [-48, -24]],
+      ['sagittal-suture', ['Sutura sagitalis','Sagittal suture'], () => skullLabels() && view === 'inlet', [0, 32]],
+    ]) {
+      const node = retarget(head, id);
+      if (node) stage.marker(L(...label), node, {id, condition, offset});
+    }
+
+    function repaint() {
+      const isMovements = movement !== null;
+      const reveal = isMovements || selected?.type !== 'vertex' || view === 'side';
+      if (oldReveal !== reveal || oldView !== view) {
+        updatePelvis(reveal, view);
+        oldReveal = reveal;
+        oldView = view;
+      }
+      body.visible = view !== 'inlet' || isMovements || selected?.type !== 'vertex';
+      bent.visible = body.visible && (selected?.id !== 'frank' || isMovements);
+      extended.visible = body.visible && selected?.id === 'frank' && !isMovements;
+      for (const [id, ring] of Object.entries(planes)) if (ring) ring.visible = selectedPlane === id;
+      if (oldPosition !== selected?.id || oldFrame !== movement) {
+        oldPosition = selected?.id;
+        oldFrame = movement;
+        fetus.scale.setScalar(.87);
+        head.quaternion.copy(headRest);
+        if (isMovements) {
+          const specimen = canal(movement);
+          fetus.position.set(0, 0, 0);
+          fetus.rotation.set(specimen.tilt, -toRadians(specimen.shoulder), 0, 'YXZ');
+          bodyYaw.setFromAxisAngle(vertical, fetus.rotation.y).invert();
+          headYaw.setFromAxisAngle(vertical, -toRadians(specimen.turn));
+          head.quaternion.copy(bodyYaw.multiply(headYaw).multiply(headRest));
+          head.rotateX(specimen.flexion);
+          cranialCenter.set(0, -.39, .025);
+          head.localToWorld(cranialCenter);
+          fetus.position.subVectors(specimen.position, cranialCenter);
+        } else {
+          fetus.position.set(0, selected?.type === 'vertex' ? .93 : .95, 0);
+          fetus.rotation.set(0, -toRadians(selected?.angle || 0), 0, 'YXZ');
+          if (selected?.type === 'breech') fetus.rotation.set(0, .24, Math.PI, 'YXZ');
+          if (selected?.type === 'transverse') fetus.rotation.set(0, -.34, Math.PI / 2, 'YXZ');
+        }
+      }
+      stage.render();
+    }
+
+    return {
+      update(state) {
+        selected = state.position;
+        movement = state.progress;
+        labels = state.landmarks;
+        selectedPlane = state.plane;
+        repaint();
+      },
+      scrub(value) { movement = value; repaint(); },
+      dispose: stage.dispose,
+      resize: stage.resize,
+      view(next) {
+        view = next;
+        repaint();
+        stage.view(next === 'inlet' ? inlet : next === 'side' ? side : front);
+      },
+    };
+  } catch (error) {
+    stage.dispose();
+    throw error;
+  }
 }

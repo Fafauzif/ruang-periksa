@@ -40,8 +40,19 @@ function abdominalIllustration(context) {
   </figure>`;
 }
 
+function sequence(context, phases, current = '') {
+  return `<ol class="exam-sequence">${phases.map(([id, idLabel, enLabel, complete]) => `<li data-state="${complete ? 'done' : id === current ? 'current' : 'pending'}" ${id === current ? 'aria-current="step"' : ''}>
+    <span class="exam-sequence-number" aria-hidden="true">${complete ? '✓' : ''}</span>
+    <span>${esc(phrase(context,idLabel,enLabel))}${complete ? `<span class="sr-only"> ${phrase(context,'selesai','complete')}</span>` : ''}</span></li>`).join('')}</ol>`;
+}
+
 function renderAbdomen(context) {
   const { state, simulation } = context;
+  const phases = [
+    ['measure','Ukur TFU','Measure fundal height',done(context,'sfh')],
+    ['grips','Leopold 1–4','Leopold 1–4',grips.every(([id]) => done(context,id))],
+    ['listen','Auskultasi DJJ','Listen to fetal heart',done(context,'fetal-heart')],
+  ];
   const tools = [
     ['tape', 'Pita ukur', 'Tape measure', 'tape'],
     ['palpation', 'Palpasi', 'Palpation', null],
@@ -51,7 +62,8 @@ function renderAbdomen(context) {
   return panel(context, phrase(context, 'Pemeriksaan abdomen obstetri', 'Obstetric abdominal examination'),
     phrase(context, 'Pilih alat. Ukur dari batas atas simfisis pubis ke fundus, nilai presentasi, lalu cari titik dengar di punggung janin.',
       'Choose an instrument. Measure from the top of the pubic symphysis to the fundus, assess presentation, then listen over the fetal back.'),
-    `${simulation.gestation ? `<p class="exam-instruction">${phrase(context, 'Usia gestasi', 'Gestational age')}: ${esc(simulation.gestation)} ${phrase(context, 'minggu', 'weeks')}</p>` : ''}
+    `${sequence(context,phases,phases.find(phase => !phase[3])?.[0])}
+    ${simulation.gestation ? `<p class="exam-instruction">${phrase(context, 'Usia gestasi', 'Gestational age')}: ${esc(simulation.gestation)} ${phrase(context, 'minggu', 'weeks')}</p>` : ''}
     ${choiceBar(context, phrase(context, 'Peralatan', 'Equipment'), tools.map(([id, idText, enText, asset]) =>
       equipment(context, id, idText, enText, asset, state.tool === id, id)))}
     ${abdominalIllustration(context)}`);
@@ -144,20 +156,37 @@ function speculumPlate(context) {
     ${overlay[profile] ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${overlay[profile]}</svg>` : ''}</div>`;
 }
 
+const benchSequence = [
+  ['lower-vaginal-swab','Swab vagina bawah','Low vaginal swab'],
+  ['prepare-speculum','Siapkan spekulum','Prepare speculum'],
+  ['insert-speculum','Masukkan spekulum','Insert speculum'],
+  ['rotate-speculum','Atur orientasi','Align the blades'],
+  ['open-speculum','Buka dan kunci','Open and lock'],
+  ['inspect-cervix','Lihat serviks','Inspect cervix'],
+  ['collect-smear','Ambil sampel serviks','Collect cervical sample'],
+  ['fix-sample','Pindahkan ke vial','Transfer to vial'],
+  ['high-vaginal-swab','Swab vagina tinggi','High vaginal swab'],
+  ['endocervical-swab','Swab endoserviks','Endocervical swab'],
+  ['remove-speculum','Lepas spekulum','Remove speculum'],
+  ['label-sample','Beri label sampel','Label specimen'],
+  ['label-samples','Beri label sampel','Label specimens'],
+];
+
 function renderSpeculum(context) {
   const { state, station } = context;
   const stationId = station.stationId || station.id;
   const steps = availableSpeculumSteps(context);
   const instruments = equipmentFor[stationId];
   const speculumOpened = done(context, 'open-speculum') && !done(context, 'remove-speculum');
-  const counter = Math.min(state.turns ?? 0, 5);
+  const sequenceRows=benchSequence.filter(([id]) => recording(context,id)).map(row => [...row,done(context,row[0])]);
   const sample = steps[0] === 'collect-smear';
   const instruction = !['exam', 'competition'].includes(context.attempt.mode)
     ? field(context, context.actions.get(steps[0]), 'practice') : '';
   return panel(context, phrase(context, 'Meja periksa ginekologi', 'Gynaecology examination bench'),
     phrase(context, 'Selesaikan persetujuan, pendampingan, dan posisi pasien. Pilih alat atau seret ke langkah yang sesuai.',
       'Complete consent, chaperoning and positioning. Select an instrument or drag it to the corresponding step.'),
-    `${choiceBar(context, phrase(context, 'Peralatan', 'Equipment'), instruments.map(([id, idText, enText, asset]) =>
+    `${sequence(context,sequenceRows,steps[0])}
+    ${choiceBar(context, phrase(context, 'Peralatan', 'Equipment'), instruments.map(([id, idText, enText, asset]) =>
       equipment(context, id, idText, enText, asset, state.tool === id, id)))}
     <div class="exam-map-layout"><figure class="exam-speculum-view">
       ${speculumOpened
@@ -170,13 +199,13 @@ function renderSpeculum(context) {
       ${steps.map(id => {
         const tool = sampleTools[id] ?? (speculumActions.includes(id) ? 'speculum' : null);
         const label = id === 'collect-smear'
-          ? phrase(context, 'Putar sikat satu putaran penuh searah jarum jam', 'Turn the broom one full clockwise rotation')
+          ? phrase(context, 'Putar 5 × 360° searah jarum jam', 'Rotate clockwise 5 × 360°')
           : null;
         const options = { drop: tool ? id : null, accept: tool };
         return label ? control(id, label, options) : visualStep(context, id, options);
       }).join('')}
-      ${sample ? `<progress value="${counter}" max="5" aria-label="${phrase(context, 'Putaran sikat', 'Broom rotations')}"></progress>
-        <p class="exam-instruction">${counter}/5 ${phrase(context, 'putaran untuk sikat pada model ini', 'turns for the broom in this model')}</p>` : ''}
+      ${sample ? `<div class="exam-rotary" data-w-rotary><span class="exam-rotary-dial" aria-hidden="true">↻</span>
+        <progress value="${Math.min(state.turns ?? 0,5)}" max="5" aria-label="${phrase(context,'Putaran sikat','Broom rotations')}"></progress></div>` : ''}
       ${instruction ? `<p class="exam-instruction">${esc(instruction)}</p>` : ''}
       ${!steps.length ? `<p class="exam-instruction">${phrase(context, 'Langkah di meja alat selesai. Lanjutkan penutupan di panel pemeriksaan.', 'The bench sequence is complete. Continue with closure in the examination tray.')}</p>` : ''}
     </div></div>`);
@@ -210,12 +239,7 @@ function applySpeculum(context, { id, source, value }) {
   if (id === 'rotate-speculum' && angle !== 0) return feedback(state, 'blade-angle',
     phrase(context, 'Pada model ini, arahkan bilah ke posisi horizontal sebelum membuka.', 'In this model, rotate the blades to horizontal before opening.'));
 
-  if (id === 'collect-smear') {
-    const turns = Math.min((state.turns ?? 0) + 1, 5);
-    if (turns < 5) return feedback({ ...next, turns }, id, turns + '/5 ' +
-      phrase(context, 'putaran searah jarum jam. Pertahankan kontak sesuai petunjuk kit simulasi.', 'clockwise rotations. Keep contact as specified by the simulation kit.'));
-    return tryAction(context, id, { ...next, turns }, 'fix-sample');
-  }
+  if (id === 'collect-smear') return tryAction(context, id, { ...next, turns:5 }, 'fix-sample');
   const later = [...speculumActions, ...swabActions, ...smearActions].find(
     key => key !== id && context.assessment.prerequisites[key]?.includes(id) && !done(context, key),
   );

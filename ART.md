@@ -4,7 +4,7 @@ Ruang Periksa uses a warm teaching-hospital setting. Teal marks persistent navig
 
 | Asset family | Use | Origin and preparation |
 | --- | --- | --- |
-| `public/art/nurses-station.webp` | Illustrated Nurses' Desk with navigation and the Patient Files entry | Original GPT Image environment, exported as WebP. |
+| `public/art/nurses-station.webp` | Full-screen Nurses' Desk with seven playable objects | Original GPT Image environment, revised with GPT Image in v4.1 and exported as WebP. |
 | `public/art/exam-room.webp`, `public/art/mira-*.webp` | Motor station room and reusable patient poses | Original GPT Image environment and matching transparent sprite sheet. Cells cropped and exported as WebP. |
 | `public/art/skills-lab.webp`, `public/art/kit-*.webp` | Simulation lab and contextual teaching props | Original GPT Image art. Transparent props cropped from an original sheet. Rendered props indicate station context and are illustrative. |
 | `public/art/{dimas,dewi,bayu,sari,nisa,lila}.webp` and `nisa-*.webp` | Six reusable portraits and the IUD pause and reassurance poses | Original GPT Image watercolor illustrations, isolated and cleaned as transparent WebP sprites. |
@@ -30,3 +30,13 @@ The new art follows the same watercolor palette as the Nurses' Station. Golden l
 The WebPs are local to the app. Rooms are 1440 × 810 and patient sprites are 768 × 512. Equipment fits a common 384 × 384 canvas. Clinical findings, answers and actions come from the station's case data. The 3D labs use the same paper, rose, brass and teal palette. Their labelled 2D views retain the activities when 3D rendering is unavailable.
 
 Clinical visual references include [Stanford Medicine 25's fundoscopic exam](https://med.stanford.edu/stanfordmedicine25/the25/fundoscopic.html), the [American Academy of Ophthalmology primer on RAPD](https://eyewiki.aao.org/Relative_Afferent_Pupillary_Defect), the [AAO–HNSF BPPV guideline](https://journals.sagepub.com/doi/full/10.1177/0194599816689667), [Leopold Maneuvers in the NCBI Bookshelf](https://www.ncbi.nlm.nih.gov/books/NBK560814/), and [NHS cervical sample taker training](https://www.gov.uk/government/publications/nhs-cervical-screening-cervical-sample-taker-training/topics-7-and-8-anatomy-physiology-and-taking-cervical-samples).
+
+## Version 4.1 desk and study cards
+
+The 1672 × 941 desk painting keeps the original teal wall, sunlit corridor, frosted door and brass lamp. GPT Image redrew the desk arrangement with a porcelain pelvis, tied flash cards, manila file, green logbook, brass bell and folded note. Each clickable silhouette clips the same WebP against the full scene. The folder and logbook reveal paper before opening their respective views. The mobile desk index gives all seven objects dedicated touch targets.
+
+| GPT Image covers in `public/art/` | Content |
+| --- | --- |
+| `thumb-{cranial-pupils,motor-sensory,hearing-balance,labour,obgyn-safety}.webp` | Five flash-drill covers showing an ophthalmic close-up, tendon hammer, tuning fork and ear cast, fetal teaching model, and antenatal equipment. |
+| `thumb-circuit-{neuro,obgyn,mixed}.webp` | Three circuit covers showing a neurology bay, antenatal room and teaching-hospital reception. |
+| `thumb-lab-{labour,uterus}.webp` | Two illustrated atlas covers for the fetal position and uterine anatomy labs. |

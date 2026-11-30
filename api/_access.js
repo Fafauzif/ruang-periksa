@@ -66,6 +66,46 @@ export async function claimQuota(userId, endpoint) {
   if (data !== true) throw apiError(429, 'Daily AI request limit reached.', 'QUOTA_EXHAUSTED');
 }
 
+// The deployed quota table grants no direct read, even to service_role. Retain
+// confirmed exhaustion locally, while the existing atomic RPC authorises every AI result.
+const chatInFlight = new Set();
+const chatWindow = new Map();
+
+function nextUtcDay(now) {
+  const day = new Date(now);
+  return day.setUTCHours(24, 0, 0, 0);
+}
+
+export async function routeChat(userId, route) {
+  const now = Date.now();
+  for (const [id, window] of chatWindow) {
+    if (window.until <= now) chatWindow.delete(id);
+  }
+  const prior = chatWindow.get(userId);
+  if (prior?.exhausted) throw apiError(429, 'Daily AI request limit reached.', 'QUOTA_EXHAUSTED');
+  if (chatInFlight.has(userId) || prior) return null;
+
+  chatInFlight.add(userId);
+  try {
+    const selection = await route();
+    if (!selection) {
+      chatWindow.set(userId, { until: Date.now() + 2000 });
+      return null;
+    }
+    try {
+      await claimQuota(userId, 'patient');
+    } catch (error) {
+      if (error.code === 'QUOTA_EXHAUSTED') {
+        chatWindow.set(userId, { until: nextUtcDay(Date.now()), exhausted: true });
+      }
+      throw error;
+    }
+    return selection;
+  } finally {
+    chatInFlight.delete(userId);
+  }
+}
+
 export async function guard(req, endpoint, { quota = true } = {}) {
   const header = req.headers.authorization;
   const token = typeof header === 'string' && header.match(/^Bearer ([a-zA-Z0-9._-]{1,8192})$/i)?.[1];

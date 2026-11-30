@@ -47,6 +47,13 @@ export function nextCircuitStation(circuit, now = Date.now()) {
   return {...circuit, phase:'reading', index:circuit.index+1, since:now};
 }
 
+export function abandonCircuit(circuit, attempts, expectedId) {
+  if (!circuit || circuit.id !== expectedId || circuit.phase === 'finished') return null;
+  const activeId = circuit.phase === 'exam' ? circuit.steps[circuit.index].attemptId : null;
+  const active = activeId ? attempts.find(item => item.id === activeId && item.circuitId === expectedId && item.endedAt == null) : null;
+  return {active:active || null};
+}
+
 export const domainNames = {
   communication:['Komunikasi', 'Communication'], technique:['Teknik pemeriksaan', 'Examination technique'],
   findings:['Temuan klinis', 'Clinical findings'], safety:['Penutupan dan keselamatan', 'Closure and safety'],

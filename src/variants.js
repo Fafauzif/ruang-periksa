@@ -312,10 +312,17 @@ const sariFollowup = variant('implant', {
   complaintEn: 'Implant counseling. The patient wants to speak privately before deciding.',
   opening: 'Saya ingin membahas pilihan KB, tapi boleh kita bicara berdua dulu?',
   openingEn: 'I’d like to talk about birth control. Could we speak privately first?',
+  suggestions: [
+    ...caseById.get('implant').suggestions,
+    suggestion('privacy', 'Baik, kita bisa bicara berdua. Ibu sendiri yang akan memutuskan.',
+      'We can speak in private. The decision is yours.'),
+  ],
   topics: {
     symptoms: reply('Saya ingin memilih cara KB yang sesuai setelah membicarakan opsi dan perubahan haid yang mungkin terjadi.', 'I’d like to choose a birth control method after talking through the options and possible changes to my period.'),
     concerns: reply('Saya datang bersama keluarga, tapi saya ingin mengambil keputusan sendiri dan membicarakan riwayat saya secara pribadi.', 'My family came with me, but I’d like to make my own decision and discuss my history privately.'),
     explanation: reply('Terima kasih. Saya ingin membahas pilihan ini berdua dulu.', 'Thank you. I’d like us to go over the options in private first.'),
+    privacy: { ...reply('Terima kasih, Dok. Sekarang saya siap membahas pilihan KB.',
+      'Thank you. I’m ready to talk about birth control now.'), keywords: ['privasi', 'secara pribadi', 'berdua', 'in private', 'privately', 'own decision'] },
   },
 });
 
@@ -341,6 +348,8 @@ const lilaCompanion = variant('apn', {
   topics: {
     concerns: reply('Saya ingin kakak saya tetap di sini. Tolong beri tahu saya dan kakak saya sebelum pemeriksaan.', 'I’d like my sister to stay. Please tell both of us before doing an examination.'),
     explanation: reply('Baik. Saya ingin tahu dulu apa yang akan dilakukan dan apa yang boleh dibantu kakak saya.', 'All right. I’d like to know what is going to happen and how my sister can help.'),
+    companion: { ...reply('Saya ingin kakak saya tetap di sini.', 'I’d like my sister to stay.'),
+      keywords: ['pendamping', 'menemani', 'companion', 'sister', 'stay with you'] },
   },
 });
 

@@ -1,3 +1,5 @@
+import { addedCards } from './drill-library.js';
+
 const card = (id, question, choices, answer, rationale, source, image) => ({id, question, choices, answer, rationale, source, image});
 const source = {
   eye:'https://aci.health.nsw.gov.au/__data/assets/pdf_file/0013/155011/ACI-Eye-Emergency-Manual.pdf',
@@ -13,7 +15,7 @@ const source = {
   antenatal:'https://www.nice.org.uk/guidance/ng201/chapter/recommendations',
 };
 
-export const decks = [
+const originalDecks = [
   {id:'cranial-pupils', title:['Saraf kranialis dan pupil','Cranial nerves and pupils'], cards:[
     card('rapd', ['Kedua pupil melebar saat cahaya dipindah dari mata kanan ke mata kiri. Lesi aferen relatif di sisi mana?', 'Both pupils dilate when the light moves from the right eye to the left. Which side has the relative afferent defect?'],
       [['Kiri','Left'],['Kanan','Right'],['Kedua sisi sama','Both sides equally']], 0,
@@ -71,6 +73,8 @@ export const decks = [
       ['Tren pada grafik membantu mengenali ukuran yang perlu dinilai lebih jauh. Manuver lain diperlukan untuk menilai letak dan presentasi.','The trend helps identify measurements that warrant follow-up. Separate manoeuvres assess lie and presentation.'],source.antenatal),
   ]},
 ];
+
+export const decks = originalDecks.map(deck => ({...deck, cards:[...deck.cards,...addedCards[deck.id]]}));
 
 export const drillDuration = 120_000;
 export const deckById = id => decks.find(deck => deck.id === id);

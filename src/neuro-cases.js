@@ -69,6 +69,12 @@ function limbExam({ upper, changed, ...details }) {
       p('Sangga ekstremitas yang rileks, ketuk tendon ' + site + ', lalu bandingkan respons. Segmen: ' + roots + '.',
         'Support the relaxed limb, tap the tendon ' + siteEn + ', then compare the response. Roots: ' + roots + '.'),
       side => ({ reflex: reflexFor(id, side), pose: 'effort' })));
+  if (!upper) reflexes.push(...bySide('ankle-clonus', p('Periksa klonus pergelangan kaki', 'Assess ankle clonus'),
+    (_side, idSide, enSide) => p('Tidak ada ketukan ritmis berulang pada pergelangan kaki ' + idSide + '.',
+      'No repetitive rhythmic beats at the ' + enSide + ' ankle.'),
+    p('Bila diindikasikan, sangga tungkai yang rileks, dorsifleksikan kaki secara cepat dan tahan. Catat jumlah ketukan atau apakah klonus menetap.',
+      'If indicated, support the relaxed leg, dorsiflex the foot briskly and maintain pressure. Record the number of beats or whether clonus is sustained.'),
+    () => ({ optional: true })));
   if (!upper) reflexes.push(...bySide('plantar', p('Respons plantar', 'Plantar response'),
     (_side, idSide, enSide) => p('Jari kaki ' + idSide + ' berfleksi.', 'The ' + enSide + ' toes flex.'),
     p('Dengan alat tumpul, usap tepi lateral telapak dari tumit, lalu lengkungkan ke medial. Amati ibu jari.',
@@ -192,7 +198,8 @@ function limbExam({ upper, changed, ...details }) {
     ],
     references: [upper ? video('Upper limb neurological examination', '4uAAjYzi7SY') : video('Lower limb neurological examination', 'IdmQSVZN05I'),
       upper ? video('Upper limb reflexes', 'kGuUXTuHyp4') : video('Lower limb reflexes', 'Nd1YTagM1rs'),
-      ...(!upper ? [video('Gait assessment and Romberg test', 'esRIQcxal6s')] : []), neurology],
+      ...(!upper ? [video('Gait assessment and Romberg test', 'esRIQcxal6s'),
+        ref('MSD Manual · How to assess reflexes', 'https://www.msdmanuals.com/professional/neurologic-disorders/neurologic-examination/how-to-assess-reflexes')] : []), neurology],
   });
 }
 

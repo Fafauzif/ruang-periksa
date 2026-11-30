@@ -35,8 +35,9 @@ function pregnantExam(breech) {
       'Examine the pregnant abdomen comfortably. Measure fundal height, assess lie and presentation, and record the fetal heart rate.'),
     questions: {
       gestation: q(p('Berapa minggu usia kehamilannya?', 'How many weeks pregnant are you?'),
-        p('Menurut USG awal, sekarang ' + gestation + ' minggu.', 'I’m ' + gestation + ' weeks according to the dating scan.'),
-        ['usia kehamilan', 'minggu kehamilan', 'berapa minggu', 'weeks pregnant', 'gestation', 'due date']),
+        p('Menurut USG awal, sekarang ' + gestation + ' minggu. Perkiraan lahir sekitar ' + (40 - gestation) + ' minggu lagi.',
+          'I’m ' + gestation + ' weeks according to the dating scan. My due date is about ' + (40 - gestation) + ' weeks away.'),
+        ['usia kehamilan', 'minggu kehamilan', 'berapa minggu', 'berapa bulan', 'hpl', 'months pregnant', 'weeks pregnant', 'gestation', 'due date']),
       fetal_movement: q(p('Apakah gerakan bayi berubah?', 'Have the baby’s movements changed?'),
         p('Gerakannya masih sesering biasanya.', 'The baby is moving as often as usual.'),
         ['gerak bayi', 'gerakan bayi', 'janin bergerak', 'gerak janin', 'baby moving', 'movements', 'kicks']),
@@ -129,7 +130,13 @@ const pelvicQuestions = {
     p('Ya, saya lebih nyaman jika ada pendamping.', 'Yes. I’d feel more comfortable with a chaperone.'),
     ['pendamping', 'chaperone']),
   pregnancy: q(p('Apakah ada kemungkinan sedang hamil?', 'Is there any chance you might be pregnant?'),
-    p('Tidak, Dok.', 'No.'), ['kemungkinan hamil', 'mungkin hamil', 'might be pregnant', 'chance you', 'pregnancy test']),
+    p('Tidak, Dok.', 'No.'), ['kemungkinan hamil', 'mungkin hamil', 'hamil', 'pregnant', 'pregnancy test']),
+  medications: q(p('Apakah Anda sedang minum obat atau memakai obat vagina?', 'Do you take any medicines or use vaginal treatments?'),
+    p('Tidak ada obat rutin atau obat vagina yang sedang saya gunakan.', 'I’m not taking any regular medicines or using vaginal treatments.'),
+    ['obat', 'obat vagina', 'medicines', 'medications', 'vaginal treatments']),
+  allergies: q(p('Apakah ada alergi terhadap lateks atau pelumas?', 'Are you allergic to latex or lubricant?'),
+    p('Sejauh ini saya tidak pernah bereaksi terhadap lateks atau pelumas.', 'I haven’t had a reaction to latex or lubricant.'),
+    ['alergi', 'lateks', 'pelumas', 'latex', 'lubricant', 'allergy', 'allergies']),
   concerns: q(p('Ada yang membuat Anda khawatir tentang pemeriksaan ini?', 'Is there anything that worries you about this examination?'),
     p('Tolong beri tahu sebelum alat atau tangan masuk. Saya akan bilang kalau terasa sakit.',
       'Please tell me before inserting anything. I’ll speak up if it hurts.')),
@@ -235,10 +242,10 @@ function cervicalExam(type, changed) {
         'Here the laboratory requests an endocervical sample for gonococcal culture. If the kit specifies it, remove excess mucus with a separate swab. Follow local instructions.'), { requires: ['high-vaginal-swab'] }),
   );
   inSpeculum.push(step('remove-speculum', p('Buka kunci dan tarik spekulum dengan aman', 'Release the lock and withdraw the speculum safely'),
-    p('Spekulum dilepas tanpa menjepit serviks atau dinding vagina. Pasien ditutup kembali.',
-      'The speculum is removed without catching the cervix or vaginal walls. The patient is covered again.'),
-    p('Lepaskan kunci dan tarik perlahan sambil menutup sebagian bilah. Lepaskan dari sekitar serviks sebelum merapatkan bilah.',
-      'Unlock and withdraw slowly with blades partly closed. Clear the cervix before bringing the blades together.'), { requires: retain }));
+    p('Spekulum dilepas tanpa menjepit jaringan. Pasien ditutup kembali, ditawari tisu, dan diberi privasi untuk berpakaian.',
+      'The speculum clears the tissue. The patient is covered, offered wipes and given privacy to dress.'),
+    p('Lepaskan kunci dan tarik perlahan dengan bilah masih sedikit terbuka sampai melewati serviks. Amati dinding vagina, lalu tawarkan tisu dan waktu berpakaian.',
+      'Unlock and withdraw with the blades still partly open until the cervix is clear. Inspect the vaginal walls, then offer wipes and privacy to dress.'), { requires: retain }));
   const specimens = smear || swabs ? [group('specimens', 'safety', p('Identifikasi dan pengiriman sampel', 'Specimen identification and transport'), [
     step(smear ? 'label-sample' : 'label-samples', p('Labeli sampel dan cocokkan formulir', 'Label the specimen and verify the request'),
       p('Identitas, lokasi, waktu pengambilan dan uji sesuai dengan permintaan laboratorium.',
@@ -257,7 +264,7 @@ function cervicalExam(type, changed) {
         isPolyp ? p('Ada bercak ringan dua kali seusai berhubungan. Di luar itu tidak ada.',
           'I’ve had slight spotting twice after sex. No bleeding otherwise.')
           : p('Tidak, siklus saya seperti biasa.', 'No, my periods are as usual.'),
-        ['perdarahan', 'bercak', 'haid', 'spotting', 'bleeding', 'periods', 'postcoital']),
+        ['perdarahan', 'bercak', 'flek', 'haid', 'menstruasi', 'spotting', 'bleeding', 'period', 'periods', 'postcoital']),
       discharge: q(p('Apakah ada perubahan keputihan?', 'Have you noticed a change in discharge?'),
         discharge ? p('Keputihan lebih banyak dan agak kuning.', 'There is more discharge and it is a little yellow.')
           : swabs ? p('Agak lebih banyak dari biasanya. Tidak ada nyeri panggul.', 'A little more than usual. There’s no pelvic pain.')
@@ -278,6 +285,16 @@ function cervicalExam(type, changed) {
           p('Tinjau hasil sebelumnya, kemungkinan hamil dan gejala. Perdarahan yang menetap atau serviks yang mencurigakan perlu evaluasi diagnostik melalui jalur setempat.',
             'Review previous results, pregnancy possibility and symptoms. Persistent bleeding or a suspicious cervix requires diagnostic assessment through the local pathway.'), { requires: ['safety-screen'] })] : []),
         external,
+        ...(type === 'speculum' ? [
+          step('groin-nodes', p('Periksa kelenjar inguinal di kedua sisi bila relevan', 'Palpate inguinal nodes on both sides when appropriate'),
+            p('Tidak teraba kelenjar inguinal yang membesar atau nyeri tekan.', 'There are no enlarged or tender inguinal nodes.'),
+            p('Jelaskan palpasi lipat paha, lanjutkan hanya dengan izin, dan bandingkan kedua sisi.',
+              'Explain groin palpation, proceed with permission and compare sides.'), { requires: ['external-inspect'], optional: true }),
+          step('cough-prolapse', p('Minta pasien batuk bila perlu untuk menilai prolaps', 'Ask the patient to cough when assessing for prolapse'),
+            p('Tidak tampak penonjolan dinding vagina saat batuk.', 'No vaginal wall bulge is visible on coughing.'),
+            p('Jelaskan tujuannya. Perhatikan apakah dinding vagina turun ketika pasien batuk.',
+              'Explain the purpose. Look for vaginal wall descent when the patient coughs.'), { requires: ['external-inspect'], optional: true }),
+        ] : []),
         ...(swabs ? [step('lower-vaginal-swab', p('Ambil swab vagina bawah untuk NAAT', 'Take a lower vaginal swab for NAAT'),
           p('Sampel vagina bawah dipindahkan ke media NAAT.', 'The lower vaginal specimen is transferred to NAAT medium.'),
           p('Swab vagina merupakan spesimen NAAT yang lazim untuk klamidia dan gonore. Gunakan kit yang sesuai; swab mandiri dapat menjadi pilihan bila pemeriksaan internal tidak diperlukan.',
@@ -302,7 +319,9 @@ function cervicalExam(type, changed) {
             : p('Catat temuan dan identitas pendamping. Atur penilaian lanjutan bila ada perdarahan berulang atau temuan mencurigakan.',
               'Document findings and the chaperone’s identity. Arrange further evaluation for persistent bleeding or suspicious findings.')),
     ],
-    references: [...source, pelvicGuide, gmc],
+    references: [...source, pelvicGuide, gmc, ...(type === 'speculum' ? [
+      ref('Geeky Medics · Speculum examination checklist', 'https://geekymedics.com/wp-content/uploads/2025/02/Speculum-Examination-OSCE-Checklist-Geeky-Medics.pdf'),
+    ] : [])],
   });
 }
 
@@ -482,8 +501,9 @@ function obstetricHistory(urgent) {
     p('strip pemeriksaan urin', 'urine dipstick'), p('catatan antenatal', 'antenatal record')];
   const questions = {
     gestation: q(p('Berapa minggu usia kehamilan saat ini?', 'How many weeks pregnant are you now?'),
-      p('Sekarang 31 minggu menurut USG awal.', 'Thirty-one weeks according to the dating scan.'),
-      ['usia kehamilan', 'berapa minggu', 'minggu usia', 'weeks pregnant', 'gestation', 'due date']),
+      p('Sekarang 31 minggu menurut USG awal, jadi perkiraan lahir sekitar sembilan minggu lagi.',
+        'Thirty-one weeks according to the dating scan. My due date is about nine weeks away.'),
+      ['usia kehamilan', 'berapa minggu', 'minggu usia', 'berapa bulan', 'hpl', 'months pregnant', 'weeks pregnant', 'gestation', 'due date']),
     onset: q(p('Sejak kapan sakit kepala dan bagaimana perubahannya?', 'When did the headache start and how has it changed?'),
       urgent ? p('Mulai lima hari lalu, makin berat. Mula-mula parasetamol membantu, sekarang tidak.',
         'It started five days ago and has got worse. Paracetamol helped at first, but it doesn’t now.')
@@ -512,13 +532,18 @@ function obstetricHistory(urgent) {
     fetal_movement: q(p('Apakah bayi bergerak seperti biasanya?', 'Is the baby moving as much as usual?'),
       p('Ya, gerak bayi masih seperti biasanya.', 'Yes, the baby is moving as usual.'),
       ['gerak bayi', 'gerakan bayi', 'gerak janin', 'janin bergerak', 'bayi bergerak', 'fetal movement', 'baby moving', 'movements', 'kicks']),
-    obstetric_warning: q(p('Adakah perdarahan, cairan ketuban, atau kontraksi?', 'Any bleeding, fluid leakage or contractions?'),
-      p('Tidak ada perdarahan, cairan, atau kontraksi.', 'No bleeding, fluid leakage or contractions.'),
-      ['perdarahan', 'ketuban', 'kontraksi', 'bleeding', 'fluid leakage', 'waters broke', 'contractions']),
-    neurologic: q(p('Apakah nyeri mulai mendadak, atau ada demam, leher kaku, kelemahan, atau kejang?',
-      'Was the onset sudden, or have you had fever, neck stiffness, weakness or a seizure?'),
-      p('Muncul perlahan. Tidak ada gejala lain seperti itu.', 'It came on gradually. I’ve had none of those symptoms.'),
-      ['mendadak', 'demam', 'leher kaku', 'kejang', 'kelemahan', 'sudden', 'fever', 'stiff neck', 'weakness', 'seizure']),
+    obstetric_warning: q(p('Ada perdarahan, ketuban merembes, kontraksi, perubahan berkemih atau BAB, nyeri dada, atau sesak?',
+      'Any bleeding, fluid leakage, contractions, urinary or bowel changes, chest pain or breathlessness?'),
+      p('Tidak ada perdarahan, cairan merembes, atau kontraksi. Buang air kecil dan besar seperti biasa. Tidak ada nyeri dada atau sesak.',
+        'No bleeding, fluid leakage or contractions. I’ve been passing urine and opening my bowels as usual. No chest pain or breathlessness.'),
+      ['perdarahan', 'ketuban', 'kontraksi', 'berkemih', 'buang air', 'kemih', 'bab', 'nyeri dada', 'sesak', 'bleeding', 'fluid leakage',
+        'waters broke', 'contractions', 'urine', 'urinary', 'bowel', 'chest pain', 'breathlessness', 'short of breath']),
+    neurologic: q(p('Nyeri muncul mendadak atau setelah benturan? Ada demam, ruam, silau, leher kaku, kelemahan atau kejang?',
+      'Did it start suddenly or after a head injury? Any fever, rash, light sensitivity, neck stiffness, weakness or seizure?'),
+      p('Mulainya perlahan dan kepala tidak terbentur. Saya tidak demam, tidak ruam, dan tidak silau. Leher saya tidak kaku, dan tidak ada kelemahan atau kejang.',
+        'It came on gradually and I haven’t hit my head. No fever, rash or light sensitivity. No stiff neck, weakness or seizures.'),
+      ['mendadak', 'benturan', 'terbentur', 'cedera kepala', 'demam', 'ruam', 'silau', 'fotofobia', 'leher kaku', 'kejang', 'kelemahan',
+        'sudden', 'head injury', 'hit your head', 'fever', 'rash', 'photophobia', 'light sensitivity', 'stiff neck', 'weakness', 'seizure']),
     history: q(p('Apakah ini kehamilan pertama? Bagaimana hasil kontrol sebelumnya?', 'Is this your first pregnancy, and how have previous checks been?'),
       p('Ini kehamilan pertama. Pemeriksaan dan tekanan darah terakhir tiga minggu lalu baik.',
         'This is my first pregnancy. The checks and blood pressure three weeks ago were fine.'),
@@ -574,12 +599,12 @@ function obstetricHistory(urgent) {
         historyPrompt('upper_abdominal_pain', p('Cari nyeri menetap di epigastrium atau kuadran kanan atas.', 'Check for persistent epigastric or right upper quadrant pain.')),
         historyPrompt('swelling', p('Tanyakan perubahan bengkak mendadak. Temuan ini perlu ditafsirkan bersama gejala dan tekanan darah.',
           'Ask about sudden swelling. Interpret this with the symptoms and blood pressure.')),
-        historyPrompt('neurologic', p('Saring gejala yang dapat menunjukkan penyebab neurologis atau infeksi akut.',
-          'Screen for symptoms that can indicate an acute neurological or infectious cause.')),
+        historyPrompt('neurologic', p('Tanyakan cedera kepala, onset mendadak, fotofobia, ruam dan gejala neurologis atau infeksi akut.',
+          'Ask about head injury, sudden onset, photophobia, rash and signs of an acute neurological or infectious cause.')),
         historyPrompt('fetal_movement', p('Bandingkan dengan pola gerak yang biasa dirasakan ibu. Penurunan perlu penilaian segera.',
           'Compare movements with the patient’s usual pattern. A reduction needs prompt assessment.')),
-        historyPrompt('obstetric_warning', p('Tanyakan juga apakah ada sesak, nyeri dada, atau tanda persalinan prematur sesuai konteks.',
-          'Ask about breathlessness, chest pain or symptoms of preterm labour as appropriate.')),
+        historyPrompt('obstetric_warning', p('Tanyakan gejala persalinan prematur, keluhan berkemih atau BAB, nyeri dada dan sesak.',
+          'Ask about preterm labour symptoms, urinary or bowel changes, chest pain and breathlessness.')),
       ]),
       group('background', 'communication', p('Riwayat dan kebutuhan pasien', 'Background and patient priorities'), [
         historyPrompt('history', p('Tinjau gravida, para, komplikasi, tekanan darah, skrining dan hasil USG sebelumnya.',

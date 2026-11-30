@@ -22,23 +22,26 @@
 }
 
 .wb-phases {
-  display: grid;
-  gap: 3px;
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #a18e6c transparent;
   padding: 5px;
   margin: 0 10px 4px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-paper-recessed);
+  border-bottom: 1px solid var(--hairline-paper);
 }
 
 .wb-phase {
-  display: grid;
-  grid-template-columns: 1.25rem minmax(0, 1fr) min-content;
+  display: flex;
+  flex: none;
   align-items: center;
   gap: 8px;
   min-height: var(--tap);
-  padding: 6px 9px;
-  border-radius: var(--radius-sm);
-  background: transparent;
+  padding: 6px 11px;
+  border: 1px solid var(--hairline-paper);
+  border-radius: 999px;
+  background: var(--surface-paper-recessed);
   color: var(--ink-primary);
   text-align: left;
   font-size: .82rem;
@@ -48,7 +51,7 @@
 
 .wb-phase small {
   color: var(--ink-secondary);
-  font: 500 .73rem/1 var(--font-instrument);
+  font: 500 .75rem/1 var(--font-instrument);
 }
 
 .wb-phase:hover { background: var(--surface-paper); }
@@ -111,7 +114,7 @@
   display: block;
   color: var(--ink-secondary);
   padding: 0 5px 7px 29px;
-  font-size: .74rem;
+  font-size: .75rem;
   line-height: 1.4;
 }
 
@@ -243,11 +246,11 @@
 .wb-decisions { display: grid; gap: 7px; }
 
 .wb-status {
-  margin: 6px 0 0;
-  padding: 9px 11px;
+  margin: 5px 0 8px;
+  padding: 8px 10px;
   background: var(--tint-tile);
   color: var(--ink-primary);
-  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  border-radius: var(--radius-sm);
   font-size: .82rem;
   line-height: 1.43;
 }
@@ -274,3 +277,7 @@
   transition: none;
 }
 .app-reduced :is(.wb-tool,.wb-placed,.wb-choice):active { transform: none; }
+
+.wb-tool[data-wb-drag] { cursor: grab; user-select: none; -webkit-touch-callout: none; }
+.wb-tool.exam-drag-active { touch-action: none; cursor: grabbing; }
+.wb-zone.wb-drop-ready { outline: 2px solid var(--accent-tile); outline-offset: 2px; }

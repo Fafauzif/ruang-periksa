@@ -165,12 +165,14 @@ const motor = {
 const clinicalPlan = 'Latihan alur dengan maneken, berfokus pada persiapan, pengambilan keputusan dan penutupan. Gunakan petunjuk alat dan protokol laboratorium setempat untuk demonstrasi teknik.';
 const clinicalPlanEn = 'Manikin-based rehearsal of preparation, decisions, and closure. Use the device instructions and your local lab protocol for the technique demonstration.';
 
-const commonProcedureChoices = [
+const procedureOpening = [
   ask('identity', 'Boleh saya konfirmasi nama Ibu?', 'May I confirm your name?'),
   ask('symptoms', 'Apa yang ingin Ibu bicarakan hari ini?', 'What would you like to discuss today?'),
-  ask('concerns', 'Adakah hal yang Ibu khawatirkan?', 'Is there anything you’re worried about?', true),
-  ask('consent', 'Setelah penjelasan ini, apakah Ibu bersedia melanjutkan?', 'After that explanation, would you like to proceed?'),
+  ask('concerns', 'Apa yang paling Ibu khawatirkan?', 'What worries you most?', true),
 ];
+
+const procedureConsent = ask('consent', 'Setelah penjelasan ini, apakah Ibu bersedia melanjutkan?',
+  'After that explanation, would you like to proceed?');
 
 const phaseResults = {
   preferences: ['Preferensi pasien sudah digali.', 'The patient’s preferences have been explored.'],
@@ -234,12 +236,45 @@ const implant = {
   topics: {
     identity: replies('Saya Sari Adiningsih, usia 29 tahun.', 'I’m Sari Adiningsih, 29.'),
     symptoms: replies('Saya ingin belajar tentang implan sebagai pilihan KB jangka panjang.', 'I’d like to learn about the implant as a longer-term option.'),
-    concerns: replies('Saya khawatir kalau pola haid berubah. Apa yang bisa saya lakukan kalau itu mengganggu?', 'I’m worried my periods might change. What if that bothers me?'),
+    concerns: replies([
+      'Saya khawatir kalau pola haid berubah. Apa yang bisa saya lakukan kalau itu mengganggu?',
+      'Yang paling saya pikirkan itu perubahan haid, Dok. Saya ingin tahu kapan perlu menghubungi klinik.',
+    ], [
+      'I’m worried my periods might change. What if that bothers me?',
+      'Changes to my periods are still my main concern. I’d like to know when to call the clinic.',
+    ]),
     history: replies('Saya sudah membawa catatan riwayat kesehatan dan kontrasepsi untuk dibahas dengan petugas.', 'I brought my health and contraception records to review with the clinician.'),
-    explanation: replies('Baik, boleh jelaskan manfaat dan perubahan haid yang mungkin terjadi?', 'Could you explain the benefits and the period changes I might notice?'),
+    explanation: replies(['Baik, boleh jelaskan manfaat dan perubahan haid yang mungkin terjadi?',
+      'Saya paham garis besarnya. Yang masih ingin saya tanyakan ialah perubahan haid.'],
+    ['Could you explain the benefits and the period changes I might notice?',
+      'I understand the outline. I’d still like to ask about changes to my periods.']),
+    bleeding_counsel: {
+      ...replies(['Baik. Kalau hanya flek ringan atau haid tidak datang, itu bisa terjadi. Saya akan menghubungi klinik kalau perubahan itu mengganggu.',
+        'Jadi haid bisa berubah dengan pola yang berbeda-beda. Kalau sulit saya jalani, saya bisa membicarakannya lagi.'],
+      ['I understand that light spotting or missing a period can happen. I’ll call the clinic if a change bothers me.',
+        'So bleeding changes vary. If they’re hard to live with, I can come back and talk it over.']),
+      keywords: ['pola haid', 'perubahan haid', 'perdarahan tidak teratur', 'irregular periods', 'irregular bleeding', 'bleeding pattern'],
+    },
+    bleeding_safety: replies('Baik, saya akan menghubungi klinik kalau perdarahannya banyak, lama, atau mengganggu kegiatan. Saya boleh datang lebih awal kalau tidak merasa sehat, ya?',
+      'I’ll call the clinic if the bleeding is heavy, lasts a long time or interrupts my day. I can ask for help sooner if I feel unwell, right?'),
+    alternatives: { ...replies('Baik. Kalau tidak cocok, saya bisa kembali untuk membicarakan cara KB lain.',
+      'I understand. If the implant doesn’t suit me, I can come back to discuss other types of birth control.'),
+      keywords: ['cara kb lain', 'metode lain', 'pilihan lain', 'alternatives', 'other options', 'other methods', 'remove the implant'] },
     consent: replies('Setelah membahas manfaat, risiko, dan alternatifnya, saya memilih implan.', 'After discussing the benefits, risks, and alternatives, I’d like the implant.'),
   },
-  suggestions: commonProcedureChoices,
+  suggestions: [
+    ...procedureOpening,
+    ask('history', 'Sebelumnya Ibu pernah memakai metode KB apa?', 'Which birth control methods have you used before?', true),
+    ask('explanation', 'Saya akan jelaskan cara kerja implan, pilihan lain, dan apa yang mungkin Ibu rasakan.',
+      'I’ll explain how the implant works, what other options you have, and what you might notice.'),
+    ask('bleeding_counsel', 'Pola haid bisa berubah setelah pemasangan. Flek ringan atau haid tidak datang bisa terjadi.',
+      'Bleeding patterns can change after insertion. You may have light spotting or miss a period.', true),
+    ask('bleeding_safety', 'Jika perdarahan banyak atau berkepanjangan, atau terasa mengganggu, hubungi klinik untuk diperiksa.',
+      'If bleeding is heavy or prolonged, or if it bothers you, contact the clinic for an assessment.', true),
+    ask('alternatives', 'Kalau implan tidak cocok, mari bicarakan apakah Ibu ingin mempertahankannya atau memilih metode lain.',
+      'If the implant doesn’t suit you, we can discuss whether you’d like to keep it or consider another method.', true),
+    procedureConsent,
+  ],
   groups: [
     group('setup', 'Konseling dan kesiapan', 'Counseling and readiness', [
       step('preferences', 'Gali tujuan dan preferensi kontrasepsi', 'Ask about contraceptive goals and preferences',
@@ -298,9 +333,21 @@ const iud = {
     concerns: replies('Saya khawatir tentang nyeri. Saya ingin tahu pilihan yang tersedia sebelum memutuskan.', 'I’m nervous about pain. I’d like to hear my options before I decide.'),
     history: replies('Saya membawa catatan siklus dan riwayat kesehatan untuk membantu pengecekan.', 'I brought my cycle and health records to help with your checks.'),
     explanation: replies('Baik. Tolong beri tahu saya kapan proses akan dimulai.', 'Okay. Please let me know before you start.'),
+    pain_plan: { ...replies('Kalau saya mengangkat tangan, tolong berhenti dulu. Saya juga ingin membahas pilihan untuk mengurangi nyeri.',
+      'Please pause if I raise my hand. I’d also like to discuss options for pain relief.'),
+      keywords: ['jeda', 'pengelolaan nyeri', 'obat pereda nyeri', 'pain relief', 'signal', 'pause'] },
     consent: replies('Setelah memahami pilihan dan rencana penanganan nyeri, saya mau melanjutkan. Kalau perlu jeda, saya akan bilang.', 'I’d like to go ahead after discussing the options and pain plan. I’ll let you know if I need a pause.'),
   },
-  suggestions: commonProcedureChoices,
+  suggestions: [
+    ...procedureOpening,
+    ask('history', 'Bagaimana pengalaman Ibu dengan kontrasepsi atau pemeriksaan sebelumnya?',
+      'What has your experience of contraception or previous examinations been like?', true),
+    ask('explanation', 'Saya akan jelaskan prosedur dan kapan Ibu bisa meminta kami berhenti.',
+      'I’ll explain the procedure and how you can tell us to stop.'),
+    ask('pain_plan', 'Mari sepakati tanda untuk meminta jeda dan bahas pilihan pengelolaan nyeri.',
+      'Let’s agree on a signal for a pause and discuss what can help with pain.', true),
+    procedureConsent,
+  ],
   groups: [
     group('setup', 'Konseling dan kesiapan', 'Counseling and readiness', [
       step('preferences', 'Tanyakan tujuan dan pilihan IUD', 'Ask about goals and IUD preferences',
@@ -363,9 +410,21 @@ const apn = {
     onset: replies('Kontraksi yang teratur mulai sekitar tiga jam lalu.', 'The contractions became regular about three hours ago.'),
     concerns: replies('Saya ingin tahu apa yang akan terjadi dan saya ingin pasangan menemani saya.', 'I’d like to know what will happen, and I’d like my partner with me.'),
     explanation: replies('Baik. Tolong jelaskan sebelum melakukan pemeriksaan, ya.', 'Okay. Please explain before doing an examination.'),
+    companion: { ...replies('Saya ingin pasangan saya tetap di sini kalau memungkinkan.',
+      'I’d like my partner to stay if possible.'), keywords: ['pendamping', 'menemani', 'companion', 'partner', 'stay with you'] },
+    fetal_status: { ...replies('Ya, saya masih merasakan bayi bergerak seperti biasanya.',
+      'Yes, I can still feel the baby moving as usual.'),
+      keywords: ['gerak bayi', 'bayi bergerak', 'gerak janin', 'baby moving', 'fetal movements', 'kicks'] },
     consent: replies('Ya, setelah dijelaskan saya bersedia. Saya ingin tetap bisa meminta jeda.', 'Yes, now that you’ve explained, I’m happy to proceed. I’d like to be able to ask for a pause.'),
   },
-  suggestions: commonProcedureChoices,
+  suggestions: [
+    ...procedureOpening,
+    ask('onset', 'Kapan kontraksi mulai teratur?', 'When did the contractions become regular?', true),
+    ask('fetal_status', 'Apakah bayi bergerak seperti biasanya?', 'Is the baby moving as usual?', true),
+    ask('companion', 'Siapa yang Ibu ingin dampingi selama persalinan?', 'Who would you like with you during labour?', true),
+    ask('explanation', 'Saya akan jelaskan penilaian ibu dan bayi sebelum memulai.', 'I’ll explain how I’ll check on you and the baby before we start.'),
+    procedureConsent,
+  ],
   groups: [
     group('setup', 'Asuhan awal', 'Initial care', [
       step('support', 'Pastikan privasi dan tawarkan pendamping pilihan ibu', 'Provide privacy and offer the mother’s chosen companion',

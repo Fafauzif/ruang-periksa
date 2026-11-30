@@ -10,17 +10,19 @@ import { renderProcedureWorkbench, bindProcedureWorkbench, focusProcedureWorkben
 import './procedures.css';
 import { coachLocally, askCoach, coachPrompts } from './coaching.js';
 import './station.css';
+import './desk.css';
+import { renderDesk, bindDesk } from './desk.js';
 import './surfaces.css';
 import './study.css';
 import './widgets/widgets.css';
 import { renderExamWidget, bindExamWidget, focusExamWidget } from './widgets/index.js';
-import { createCircuit, normalizeCircuit, circuitRemaining, enterCircuitStation, completeCircuitStation, nextCircuitStation, circuitReport } from './circuit.js';
+import { createCircuit, normalizeCircuit, circuitRemaining, enterCircuitStation, completeCircuitStation, nextCircuitStation, abandonCircuit, circuitReport } from './circuit.js';
 import { deckById, cardById, deckForCard, startDrill, answerDrill, drillResults } from './drills.js';
 import { answerSchedule, loadStudy, saveStudy, readiness } from './study-loop.js';
-import { clock, renderCircuitSetup, renderCircuitPhase, renderCircuitReport, renderDecks, renderDrill, renderReadiness, renderLabPicker, labTitles } from './study-views.js';
-import { renderDesk, renderPicker, renderTicket, renderLogbook, renderSettings, renderDebrief, stationObjective } from './surfaces.js';
+import { clock, renderCircuitSetup, renderCircuitPhase, renderCircuitAbandon, renderCircuitReport, renderDecks, renderDrill, renderReadiness, renderLabPicker, labTitles } from './study-views.js';
+import { renderPicker, renderPickerResults, renderTicket, renderLogbook, renderSettings, renderDebrief, stationObjective } from './surfaces.js';
 import { recordedFindings, cranialPlate, artImage, updateArt, roomArtFor, patientArtFor, stationDepartment, renderStationProgress, patientRoute } from './station-view.js';
-import { models, maxPatientText, patientLanguage, resolveLocal, sendPatient } from './patient.js';
+import { models, maxPatientText, patientLanguage, resolveLocal, sendPatient, nextSuggestions } from './patient.js';
 import { createVoiceRecorder, canRecordVoice, maxRecordingMs } from './voice.js';
 import { setSound, playCue, animateLine, animateScene, setReducedMotion } from './effects.js';
 import {
@@ -36,7 +38,7 @@ const ui = {
   en: { clinic:'Ruang Periksa', start:'Open patient files', book:'Shift journal', settings:'Settings', resume:'Continue', exam:'OSCE simulation', practice:'Practice', drill:'Retry practice', chief:'Chief complaint', task:'Station task', tray:'Examine', back:'Back', log:'Dialogue history', ask:'Ask the patient a question…', send:'Send', finish:'End station', ideas:'Question ideas', phrases:'Opening phrases', findings:'Findings', ready:'The patient is waiting for your question.', bedside:'Examination room', saved:'Saved on this device', synced:'Synced', saving:'Syncing…', noTime:'Untimed', report:'Practice checklist' },
 };
 const escape = (value = '') => String(value).replace(/[&<>"']/g,char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-const icons = import.meta.glob(['/node_modules/lucide-static/icons/{door-open,book-open,settings,arrow-right,arrow-left,clipboard,clock,mic,send,stethoscope,ear,history,chevron-right,chevron-down,x,check,folder-open,pause,volume-2,cloud,flask-conical,notebook-pen,repeat-2,headphones,scan-eye,square,circle-help,lock-keyhole,package,bandage,file-text,heart-pulse,baby,archive,minus,folder,panel-top,timer,loader-circle,mic-off,triangle-alert,folder-closed,heart,box,play,route}.svg'], {eager:true,query:'?raw',import:'default'});
+const icons = import.meta.glob(['/node_modules/lucide-static/icons/{door-open,book-open,settings,arrow-right,arrow-left,clipboard,clock,mic,send,stethoscope,ear,history,chevron-right,chevron-down,x,check,folder-open,pause,volume-2,cloud,flask-conical,notebook-pen,repeat-2,headphones,scan-eye,square,circle-help,lock-keyhole,package,bandage,file-text,heart-pulse,baby,archive,minus,folder,panel-top,timer,loader-circle,mic-off,triangle-alert,folder-closed,heart,box,play,route,search,chevrons-up-down,bookmark}.svg'], {eager:true,query:'?raw',import:'default'});
 function icon(name) {
   return (icons[`/node_modules/lucide-static/icons/${name}.svg`] || '').replace('<svg','<svg aria-hidden="true" focusable="false"');
 }
@@ -56,6 +58,9 @@ let hint = '';
 let arm = '';
 let filter = 'all';
 let journalFilter = 'all';
+let picker = {track:'neuro', filter:'all', query:''};
+let abandonRequest;
+let examTrack = 'neuro';
 let dossierTab = 'findings';
 let reportDraft = '';
 let voiceStarted = 0;
@@ -113,7 +118,7 @@ function btn(label, action, symbol, extra='') {
   return `<button ${extra} data-act="${action}">${symbol ? icon(symbol) : ''}<span>${escape(label)}</span></button>`;
 }
 function home() {
-  return renderDesk(viewUI,{active:attempts.find(row => !row.endedAt)});
+  return renderDesk(viewUI,{active:attempts.find(row => !row.endedAt),last:attempts[0]});
 }
 function showDialog(title,content,style='') {
   labDispose?.();
@@ -155,8 +160,30 @@ function closeDialog() {
   else app.querySelector('#game')?.focus({preventScroll:true});
   dialogReturn=undefined;
 }
+const pickerData = () => ({cases,attempts,recordCase,...picker});
 function files() {
-  showDialog(L('Berkas pasien','Patient files'),renderPicker(viewUI,{cases,attempts,recordCase}),'case-dialog picker-dialog');
+  showDialog(L('Berkas pasien','Patient files'),renderPicker(viewUI,pickerData()),'case-dialog picker-dialog');
+}
+function refreshPicker() {
+  const results=overlay.querySelector('#picker-results');
+  if (!results) return;
+  results.innerHTML=renderPickerResults(viewUI,pickerData());
+  for (const control of overlay.querySelectorAll('[data-act="picker-track"],[data-act="picker-filter"]')) {
+    const current=control.dataset.act === 'picker-track' ? picker.track : picker.filter;
+    control.setAttribute('aria-pressed',String(control.dataset.id === current));
+  }
+}
+function changePicker(control, id) {
+  if (control === 'picker-track' && ['neuro','obgyn','procedures'].includes(id)) {
+    picker.track=id;
+    if (id !== 'procedures') examTrack=id;
+    if (picker.filter === 'osce' && id === 'procedures' || picker.filter === 'procedure' && id !== 'procedures') picker.filter='all';
+  } else if (control === 'picker-filter' && ['all','unpractised','osce','procedure'].includes(id)) {
+    picker.filter=id;
+    if (id === 'procedure') picker.track='procedures';
+    if (id === 'osce' && picker.track === 'procedures') picker.track=examTrack;
+  }
+  refreshPicker();
 }
 function brief(entry, replay = false) {
   const encounter = replay ? entry : pickEncounter(entry.stationId || entry.id, attempts) || entry;
@@ -169,10 +196,11 @@ function game() {
   const widget = renderExamWidget(chosen,attempt,prefs.language);
   const benchOpen = Boolean(attempt.view?.examBench);
   const circuit = currentCircuit();
+  const circuitExam = circuit?.phase === 'exam' && attempt.circuitId === circuit.id;
   return `<main id="game" class="station ${procedure ? 'lab' : ''}" tabindex="-1">
     <header class="station-hud">
       ${btn(L('Ruang jaga','Nurses’ desk'),'home','arrow-left','class="quiet"')}
-      <div class="station-title"><h1>${escape(field(chosen,'title'))}</h1><div><span>${circuit && attempt.circuitId === circuit.id ? `${L('Sirkuit','Circuit')} · ${circuit.index+1}/${circuit.steps.length}` : escape(modeName(attempt.mode))}</span><span class="save-status" id="save-status" role="status"></span></div></div>
+      <div class="station-title"><h1>${escape(field(chosen,'title'))}</h1><div><span>${circuit && attempt.circuitId === circuit.id ? `${L('Sirkuit','Circuit')} · ${circuit.index+1}/${circuit.steps.length}` : escape(modeName(attempt.mode))}</span><span class="save-status" id="save-status" role="status"></span>${circuitExam ? btn(L('Hentikan sirkuit','Abandon circuit'),'circuit-abandon',null,'class="plain circuit-exit"') : ''}</div></div>
       <div class="hud-end">
         ${timed() ? `<div class="timer" id="timer" role="timer" aria-label="${L('Sisa waktu','Time remaining')}">${icon('clock')}<span></span></div>` : `<span class="untimed">${labels().noTime}</span>`}
         ${btn(labels().finish,'finish',null,'class="gold end-control"')}
@@ -213,7 +241,7 @@ function game() {
           </form>
           <span id="mic-description" class="sr-only"></span>
           <div class="mic-readout" aria-hidden="true" hidden><span>${L('Merekam','Recording')}</span><progress max="${maxRecordingMs}" value="0"></progress><output class="numerals"></output></div>
-          <div id="ideas" hidden></div><p class="input-status" id="input-status" role="status"></p>
+          <div id="ideas" role="group" aria-label="${labels().ideas}" hidden></div><p class="input-status" id="input-status" role="status"></p>
         </section>
         ${widget ? `<section id="exam-workbench" class="station-workbench" ${benchOpen ? '' : 'hidden'} aria-label="${L('Meja periksa','Exam workbench')}" tabindex="-1"></section>` : ''}
       </div>
@@ -473,6 +501,7 @@ function render(forceFocus = true) {
     tick();
     saveStatus();
   }
+  if (scene === 'home') bindDesk(app.querySelector('.desk'));
   if (forceFocus) document.querySelector('#game')?.focus({preventScroll:true});
 }
 function currentCircuit() {
@@ -495,7 +524,7 @@ function newCircuit(track, count) {
 }
 function openCircuit() {
   const circuit = currentCircuit();
-  if (!circuit) return circuitDialog(L('Sirkuit OSCE','OSCE circuit'),renderCircuitSetup(viewUI));
+  if (!circuit) return showCircuitSetup();
   if (circuit.phase === 'finished') return circuitDialog(L('Hasil sirkuit OSCE','OSCE circuit results'),
     renderCircuitReport(viewUI,circuitReport(circuit,attempts,id => encounterById.get(id))));
   const chart = encounterById.get(circuit.steps[circuit.index].caseId);
@@ -507,6 +536,27 @@ function openCircuit() {
   if (circuit.phase === 'exam') return loadCircuitAttempt(true);
   const heading = circuit.phase === 'reading' ? L('Instruksi di depan pintu','Door brief') : L('Jeda antarstasiun','Between stations');
   circuitDialog(heading,renderCircuitPhase(viewUI,circuit,chart,circuitRemaining(circuit)));
+}
+function showCircuitSetup() {
+  circuitDialog(L('Sirkuit OSCE','OSCE circuit'),renderCircuitSetup(viewUI,{stationFor:id => caseById.get(id)}));
+}
+function askToAbandon(circuit) {
+  if (!circuit || circuit.phase === 'finished') return;
+  abandonRequest=circuit.id;
+  showDialog(L('Hentikan sirkuit?','Abandon circuit?'),renderCircuitAbandon(viewUI,{exam:circuit.phase === 'exam'}),'study-dialog circuit-abandon-dialog');
+}
+function confirmCircuitAbandon() {
+  const reset=abandonCircuit(currentCircuit(),attempts,abandonRequest);
+  abandonRequest=undefined;
+  if (!reset) return;
+  if (reset.active) put(updatedResult(reset.active,'abandoned'));
+  updateStudy({circuit:null});
+  if (scene === 'game' && attempt?.id === reset.active?.id) {
+    stopInput();
+    scene='home';
+    render(false);
+  }
+  showCircuitSetup();
 }
 function enterCircuit(show) {
   const circuit = currentCircuit();
@@ -533,6 +583,11 @@ function loadCircuitAttempt(show) {
   if (!item.endedAt && circuitRemaining(circuit) <= 0) {
     item = updatedResult(item,'timeout');
     put(item);
+  }
+  if (item.reason === 'abandoned') {
+    updateStudy({circuit:null});
+    if (show) showCircuitSetup();
+    return;
   }
   if (item.endedAt) {
     if (scene === 'game' && attempt?.id === item.id) {
@@ -562,7 +617,10 @@ function showFlashRun() {
   const finished = flashRun.index >= flashRun.ids.length || Date.now() >= flashRun.deadline;
   if (finished && !flashRun.finished) {
     flashRun = {...flashRun,finished:true};
-    updateStudy({decks:{...study.decks,[deck.id]:{...drillResults(flashRun),at:Date.now()}}});
+    const score=drillResults(flashRun);
+    const prior=study.decks[deck.id];
+    const previousBest=prior?.total === score.total ? prior.bestPoints ?? prior.points : 0;
+    updateStudy({decks:{...study.decks,[deck.id]:{...score,bestPoints:Math.max(previousBest,score.points),at:Date.now()}}});
   }
   showDialog(finished ? L('Hasil latihan kilat','Flash-drill results') : L(...deck.title),
     renderDrill(viewUI,flashRun),'study-dialog drill-dialog');
@@ -584,13 +642,13 @@ function flashAnswer(selected) {
   showFlashRun();
   overlay.querySelector('[data-act="drill-next"]')?.focus({preventScroll:true});
 }
-async function openLab(id) {
+async function openLab(id,mode) {
   if (!Object.hasOwn(labTitles,id)) return;
   showDialog(L(...labTitles[id]),`<div id="clinical-lab" role="region" aria-label="${escape(L(...labTitles[id]))}"><p role="status">${L('Memuat lab…','Loading lab…')}</p></div>`,'clinical-lab-dialog');
   const host = overlay.querySelector('#clinical-lab');
   try {
     const {mountLab} = await import('./labs3d/index.js');
-    if (host.isConnected) labDispose = mountLab(host,{id,locale:prefs.language,reduceMotion:prefs.reduce,heading:false});
+    if (host.isConnected) labDispose = mountLab(host,{id,locale:prefs.language,reduceMotion:prefs.reduce,heading:false,mode});
   } catch {
     if (host.isConnected) host.innerHTML = `<p role="status">${L('Lab gagal dimuat.','The lab could not load.')}</p>${btn(L('Coba lagi','Try again'),'lab-open','repeat-2',`class="paper-control" data-id="${id}"`)}`;
   }
@@ -623,14 +681,22 @@ function handleStudyAction(act,id,button) {
   switch (act) {
     case 'circuit': openCircuit(); break;
     case 'circuit-new':
-      if (circuit?.phase === 'finished') circuitDialog(L('Sirkuit OSCE','OSCE circuit'),renderCircuitSetup(viewUI));
+      if (circuit?.phase === 'finished') showCircuitSetup();
+      break;
+    case 'circuit-abandon': askToAbandon(circuit); break;
+    case 'circuit-abandon-confirm': confirmCircuitAbandon(); break;
+    case 'circuit-abandon-back':
+      abandonRequest=undefined;
+      closeDialog();
+      if (circuit?.phase !== 'exam' || scene !== 'game') openCircuit();
       break;
     case 'circuit-enter': enterCircuit(true); break;
     case 'circuit-next':
       if (circuit?.phase === 'between') {updateStudy({circuit:nextCircuitStation(circuit)}); openCircuit();}
       break;
+    case 'drill-back':
     case 'flash-drills':
-      showDialog(L('Latihan kilat','Flash-drills'),renderDecks(viewUI,study,flashRun && !flashRun.finished && flashRun.deadline > Date.now()),'study-dialog');
+      showDialog(L('Latihan kilat','Flash-drills'),renderDecks(viewUI,study,flashRun && !flashRun.finished && flashRun.deadline > Date.now()),'study-dialog deck-dialog');
       break;
     case 'deck': openDeck(id); break;
     case 'drill-card': openDeck(deckForCard(id)?.id,id); break;
@@ -642,10 +708,10 @@ function handleStudyAction(act,id,button) {
         showFlashRun();
       }
       break;
-    case 'labs': showDialog(L('Lab klinis 3D','3D clinical labs'),renderLabPicker(viewUI),'study-dialog'); break;
-    case 'lab-open': void openLab(id); break;
+    case 'labs': showDialog(L('Lab klinis 3D','3D clinical labs'),renderLabPicker(viewUI),'study-dialog lab-picker-dialog'); break;
+    case 'lab-open': void openLab(id,button.closest('[data-lab-card]')?.querySelector('input:checked')?.value); break;
     case 'readiness': {
-      const records = attempts.filter(item => !item.circuitId || item.circuitId !== circuit?.id || circuit.phase === 'finished');
+      const records = attempts.filter(item => item.reason !== 'abandoned' && (!item.circuitId || item.circuitId !== circuit?.id || circuit.phase === 'finished'));
       const stats = readiness({stations:cases,attempts:records,recordCase,assess:assessAttempt});
       showDialog(L('Kesiapan OSCE','OSCE readiness'),renderReadiness(viewUI,stats,study),'study-dialog');
       break;
@@ -911,7 +977,7 @@ function openAttempt(item) {
   render();
 }
 function makeAttempt(chart, mode, target, {id = crypto.randomUUID(), startedAt = Date.now(), circuitId} = {}) {
-  return {schemaVersion:2,id,caseId:chart.id,mode,model:prefs.model,language:prefs.language,startedAt,updatedAt:Date.now(),...(circuitId ? {circuitId} : {}),endedAt:null,done:{},hints:[],order:[],ledger:[],rubricVersion:RUBRIC_VERSION,checklistVisible:!stationDuration(mode),checklistSeen:false,target,log:[],transcript:[],reaction:null,view:{panel:'',section:'',arm:''}};
+  return {schemaVersion:2,id,caseId:chart.id,mode,model:prefs.model,language:prefs.language,startedAt,updatedAt:Date.now(),...(circuitId ? {circuitId} : {}),endedAt:null,done:{},hints:[],order:[],ledger:[],rubricVersion:RUBRIC_VERSION,checklistVisible:!stationDuration(mode),checklistSeen:false,target,log:[],transcript:[],askedIntents:[],intentCounts:{},reaction:null,view:{panel:'',section:'',arm:''}};
 }
 function start(mode, target = []) {
   const item = makeAttempt(chosen,mode,target);
@@ -969,8 +1035,10 @@ function renderIdeas(open = app.querySelector('#ideas')?.hidden === false) {
   el.hidden = !open;
   app.querySelector('[data-act="ideas"]').setAttribute('aria-expanded',String(open));
   if (!open) return;
-  const options = chosen.suggestions.filter(s => !timed() || !s.coach);
-  el.innerHTML = options.map((line,i) => btn(line[prefs.language] || line.id,'suggest',null,`class="paper-control" data-id="${i}"`)).join('');
+  const options = nextSuggestions(chosen,attempt,{guided:!timed()});
+  const contents = options.map(line => btn(line[prefs.language] || line.id,'suggest',null,`class="paper-control" data-id="${escape(line.intent)}"`)).join('')
+    || `<p>${L('Topik panduan sudah dibahas. Lanjutkan dengan pertanyaan sendiri.','You’ve covered the suggested topics. Continue with a question of your own.')}</p>`;
+  if (el.dataset.contents !== contents) {el.dataset.contents=contents; el.innerHTML=contents;}
 }
 function perform(id,{workbench,widget,patientLine}={}) {
   const row = all(chosen).find(action => action.id === id);
@@ -1121,15 +1189,16 @@ async function ask(text, intent) {
   inputAssist='';
   draftStatus();
   const language = intent ? prefs.language : 'auto';
-  const context = {lastIntent:attempt.lastIntent};
+  const chart = chosen;
+  const model = attempt.model || prefs.model;
+  const context = {lastIntent:attempt.lastIntent,lastSpeech:attempt.lastSpeech,askedIntents:attempt.askedIntents,intentCounts:attempt.intentCounts};
   let result;
-  let token;
   try {
-    token = user && !intent ? await getAccessToken() : null;
-    result = token ? await sendPatient(chosen,{text,model:attempt.model || prefs.model,language,context,accessToken:token,signal:abort.signal})
-      : resolveLocal(chosen,{text,intent,language,context});
+    const token = user && !intent ? await getAccessToken() : null;
+    result = token ? await sendPatient(chart,{text,model,language,context,accessToken:token,signal:abort.signal})
+      : resolveLocal(chart,{text,intent,language,context});
   } catch {
-    result = resolveLocal(chosen,{text,intent,language,context});
+    result = resolveLocal(chart,{text,intent,language,context});
   } finally {
     if (talkRequest === abort) {
       talkRequest=null;
@@ -1141,19 +1210,17 @@ async function ask(text, intent) {
   if (timed() && remaining() <= 0) return end('timeout');
   const replyLanguage=patientLanguage(text,language);
   const wantsConsent=result.topicIds?.includes('consent');
+  const requiresExplanation=wantsConsent && !attempt.done.explain && !attempt.explainedInDialogue && !result.topicIds.includes('explanation');
+  const topicIds=(result.topicIds || []).filter(id => id !== 'consent' || !requiresExplanation);
   const response = procedurePatientOverride(chosen,attempt,result.topicIds,replyLanguage)
-    ?? (wantsConsent && !attempt.done.explain && !attempt.explainedInDialogue
+    ?? (requiresExplanation
       ? (replyLanguage === 'en' ? 'Could you explain what you’re going to do first, Doctor?' : 'Boleh jelaskan dulu apa yang akan dilakukan, Dok?') : result.text);
-  if (token && result.source === 'local') {
-    inputAssist=L('Pasien memakai jawaban lokal.','The patient used a local reply.');
-    draftStatus();
-  }
   const reaction = {text:response,speaker:chosen.name,pose:'speak'};
   const transcript = [...(attempt.transcript || []).slice(-118),{speaker:L('Anda','You'),text},{speaker:chosen.name,text:response}];
   const explainedInDialogue = attempt.explainedInDialogue || result.topicIds?.includes('explanation');
   let evidence = attempt;
   for (const row of all(chosen)) {
-    if (row.intent && result.topicIds?.includes(row.intent) && (attempt.mode !== 'drill' || attempt.target.includes(row.id))) {
+    if (row.intent && topicIds.includes(row.intent) && (attempt.mode !== 'drill' || attempt.target.includes(row.id))) {
       const prepared = new Set(scoringCriteria(assessAttempt(chosen,evidence)).flatMap(item => item.credited));
       if (actionRequirements(chosen,row).every(key => prepared.has(key))) {
         evidence = {...evidence,...recordStationAction(evidence,row,{title:field(row,'label'),text:field(row,'observation')})};
@@ -1161,7 +1228,12 @@ async function ask(text, intent) {
     }
   }
   const {ledger, done, order, log} = evidence;
-  commit({ledger,done,order,log,reaction,lastSpeech:{speaker:chosen.name,text:response},transcript,lastIntent:result.intent,explainedInDialogue,patientSource:result.source});
+  const askedIntents=[...new Set([...(attempt.askedIntents || []),...topicIds])];
+  const intentCounts={...attempt.intentCounts};
+  for (const topic of topicIds) intentCounts[topic]=(intentCounts[topic] || 0)+1;
+  commit({ledger,done,order,log,reaction,lastSpeech:{speaker:chosen.name,text:response},transcript,lastIntent:topicIds[0] ?? null,
+    explainedInDialogue,patientSource:result.source,askedIntents,intentCounts});
+  renderIdeas(!app.querySelector('#ideas').hidden || (!timed() && chosen.kind === 'procedure' && topicIds.includes('concerns')));
   app.querySelector('#patient-route').outerHTML=patientRoute(viewUI,result.source);
   renderTray();
   renderExamWorkbench();
@@ -1172,7 +1244,7 @@ async function ask(text, intent) {
 document.addEventListener('click',async event => {
   const button=event.target.closest('[data-act]');
   if (scene === 'game' && app.querySelector('#ideas')?.hidden === false
-      && !event.target.closest('#ideas,[data-act="ideas"]')) {
+      && !event.target.closest('#ideas,[data-act="ideas"],#chat')) {
     const focusedInIdeas=Boolean(document.activeElement.closest('#ideas'));
     renderIdeas(false);
     if (focusedInIdeas && !button) app.querySelector('[data-act="ideas"]')?.focus({preventScroll:true});
@@ -1187,6 +1259,7 @@ document.addEventListener('click',async event => {
   if (handleStudyAction(act,id,button)) return;
   if (act === 'account') refreshAccount();
   if (act === 'files') {playCue('paper'); files();}
+  if (act === 'picker-track' || act === 'picker-filter') changePicker(act,id);
   if (act === 'brief' && caseById.has(id)) brief(caseById.get(id));
   if (act === 'continue' || act === 'result') {
     const item=attempts.find(row => row.id === id);
@@ -1244,13 +1317,11 @@ document.addEventListener('click',async event => {
     (app.querySelector('#ideas').hidden ? button : app.querySelector('#ideas button'))?.focus();
   }
   if (act === 'suggest') {
-    const options = chosen.suggestions.filter(s => !timed() || !s.coach);
-    const option = options[Number(id)];
+    const option = nextSuggestions(chosen,attempt,{guided:!timed()}).find(line => line.intent === id);
     if (!option) return;
     const input=app.querySelector('#utterance');
     draft=option[prefs.language] || option.id;
     input.value=draft;
-    renderIdeas(false);
     input.focus();
     suggested = {text:draft,intent:option.intent};
   }
@@ -1290,6 +1361,7 @@ document.addEventListener('click',async event => {
 });
 document.addEventListener('input',event => {
   if (event.target.id === 'utterance') draft=event.target.value;
+  if (event.target.id === 'picker-search') {picker.query=event.target.value; refreshPicker();}
   if (['dossier-report-field','competition-report'].includes(event.target.id)) reportDraft=event.target.value;
 });
 document.addEventListener('change',event => {

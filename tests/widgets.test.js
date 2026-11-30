@@ -99,7 +99,10 @@ test('visual station records alternating reflex, lens focus and fundus targets',
   game.command('red-reflex');
   assert.equal(game.command('fundoscopy').actionId, 'fundoscopy');
   assert.match(game.html(), /plate-fundus-normal/u);
-  assert.equal(game.command('scope-pan', { x: -100, y: 6 }).actionId, 'optic-disc');
+  const pan=game.command('scope-pan', { x:-.15, y:.06 });
+  assert.equal(pan.actionId,undefined);
+  assert.deepEqual(pan.widget.pupils.pan,[66.5,43.4]);
+  assert.equal(game.command('optic-disc').actionId,'optic-disc');
   assert.equal(game.command('macula').actionId, 'macula');
 });
 
@@ -179,9 +182,10 @@ test('speculum uses preparation, blade angle and five broom turns before fixatio
   for (const id of ['rotate-speculum', 'open-speculum', 'inspect-cervix']) assert.equal(game.command(id).actionId, id);
   assert.match(game.html(), /Cervical sampling broom/u);
   game.command('tool-smear');
-  for (let turns = 1; turns <= 4; turns++) assert.equal(game.command('collect-smear').actionId, undefined);
+  const sampling=game.command('collect-smear');
+  assert.equal(sampling.actionId,'collect-smear');
+  assert.equal(sampling.widget.speculum.turns,5);
   game.restore();
-  assert.equal(game.command('collect-smear').actionId, 'collect-smear');
   assert.equal(game.command('remove-speculum'), null);
   assert.equal(game.command('fix-sample', { source: 'vial' }).actionId, 'fix-sample');
   assert.equal(game.command('remove-speculum').actionId, 'remove-speculum');

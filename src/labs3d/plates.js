@@ -16,16 +16,19 @@ export function labourPlate(view, state, L) {
   const landmarkL = showBones ? `<g class="lab-plate-label">
     <text x="180" y="22" text-anchor="middle">${L('Anterior · Simfisis pubis','Anterior · Pubic symphysis')}</text>
     <text x="180" y="244" text-anchor="middle">${L('Posterior · Sakrum','Posterior · Sacrum')}</text>
-    <text x="13" y="123">${L('Kiri ibu','Maternal L')}</text>
-    <text x="348" y="123" text-anchor="end">${L('Kanan ibu','Maternal R')}</text>
+    <text x="13" y="123">${L('Kanan ibu','Maternal R')}</text>
+    <text x="348" y="123" text-anchor="end">${L('Kiri ibu','Maternal L')}</text>
   </g>` : '';
-  const vertexView = `<g transform="translate(180 128) rotate(${position?.angle || 0}) scale(.88)">${vertex}</g>`;
+  const planeLine = state.plane === 'inlet' ? '<ellipse cx="180" cy="125" rx="79" ry="53" class="lab-plane-line"/>' : '';
+  const vertexView = `<g transform="translate(180 128) rotate(${-(position?.angle || 0)}) scale(.88)">${vertex}</g>`;
   const useInlet = !movement && (view === 'inlet' || (view === 'front' && position?.type === 'vertex'));
   if (useInlet && position?.type === 'vertex') {
-    return `<svg viewBox="0 0 360 260" role="img" aria-label="${L('Skema pintu atas panggul dan orientasi kepala janin','Diagram of the pelvic inlet and fetal head orientation')}">${axis}${landmarkL}${vertexView}</svg>`;
+    return `<svg viewBox="0 0 360 260" role="img" aria-label="${L('Skema pintu atas panggul dan orientasi kepala janin','Diagram of the pelvic inlet and fetal head orientation')}">${axis}${planeLine}${landmarkL}${vertexView}</svg>`;
   }
   const sagittal = `<path d="M97 51Q71 77 98 116Q142 166 181 176Q224 186 254 160L244 145Q222 158 190 151Q140 131 117 96L123 58Z" fill="#e9cda3" stroke="#ae865e" stroke-width="2.5"/>
     <path d="M251 57q29 5 22 27l-10 43-17 3q-2-18 4-26l4-19-13-13Z" fill="#dcb88b" stroke="#ae865e" stroke-width="2.5"/>`;
+  const sagittalPlane = ({inlet: [103, 75, 255, 78], midpelvis: [128, 118, 252, 116], outlet: [169, 153, 250, 138]})[state.plane];
+  const sagittalLine = sagittalPlane ? `<path d="M${sagittalPlane[0]} ${sagittalPlane[1]}L${sagittalPlane[2]} ${sagittalPlane[3]}" class="lab-plane-line"/>` : '';
   const labels = showBones ? `<g class="lab-plate-label"><text x="61" y="32">${L('Sakrum','Sacrum')}</text><text x="316" y="41" text-anchor="end">${L('Simfisis pubis','Pubic symphysis')}</text><path d="m83 38 16 12m195-5-30 12" stroke="#75644c" fill="none"/></g>` : '';
   if (movement) {
     const x = 185 + movement.z * 55;
@@ -33,7 +36,7 @@ export function labourPlate(view, state, L) {
     const turn = -movement.bend * 68;
     const bodyAngle = movement.tilt * -60;
     return `<svg viewBox="0 0 360 260" role="img" aria-label="${L('Skema panggul tampak samping dan gerak janin','Side view schematic of fetal movement in the pelvis')}">
-      ${sagittal}${labels}
+      ${sagittal}${sagittalLine}${labels}
       <path d="M181 47v31Q178 140 218 175l27 29" fill="none" stroke="#58877c" stroke-width="2" stroke-dasharray="5 4"/>
       <g transform="translate(${x} ${y}) rotate(${bodyAngle})"><ellipse cx="-8" cy="-36" rx="24" ry="31" fill="#ce997f" stroke="#8b6555" stroke-width="2"/>
       <path d="M-18-57q-20 14-12 29l15 9m13-39q20 6 15 30l-11 7" fill="none" stroke="#936252" stroke-width="6" stroke-linecap="round"/>
@@ -43,7 +46,7 @@ export function labourPlate(view, state, L) {
   const typeRotation = position?.type === 'vertex' ? 180 : position?.type === 'transverse' ? -90 : 0;
   const feet = position?.id === 'frank' ? `<path d="M-10 47q-23-9-20-28l5-33M-1 48q-19-12-15-29l8-32" stroke="#a66855" fill="none" stroke-width="8" stroke-linecap="round"/>` : `<path d="M-11 47q-22-7-19-19l14 4m15 16q-20-3-18-16l12 5" stroke="#a66855" fill="none" stroke-width="7" stroke-linecap="round"/>`;
   return `<svg viewBox="0 0 360 260" role="img" aria-label="${L('Skema letak dan presentasi janin, tampak samping','Fetal lie and presentation, side-view schematic')}">
-    ${sagittal}${labels}<path d="M172 29v146" stroke="#60857c" stroke-width="2" stroke-dasharray="5 4"/><g transform="translate(177 83) rotate(${typeRotation}) scale(1.18)">${fetus}${feet}</g>
+    ${sagittal}${sagittalLine}${labels}<path d="M172 29v146" stroke="#60857c" stroke-width="2" stroke-dasharray="5 4"/><g transform="translate(177 83) rotate(${typeRotation}) scale(1.18)">${fetus}${feet}</g>
   </svg>`;
 }
 
@@ -67,8 +70,8 @@ const uterusPaths = `
   <path data-structure="ovarian-artery" d="M35 48q-11 40 24 52m266-52q11 40-24 52" fill="none" stroke="#a54943" stroke-width="3.5" stroke-linecap="round"/>`;
 
 const sagittalUterus = `
-  <path d="M91 142q-11-27 0-38 20-20 48 8 14 18-4 41-31 10-44-11Z" fill="#c7c8b6" stroke="#878f7a"/>
-  <path d="M243 60q14 20 13 44t-9 77l-20 18q-4-21 2-40 16-44-5-88Z" fill="#b7aa95" stroke="#867460"/>
+  <path data-structure="bladder" d="M91 142q-11-27 0-38 20-20 48 8 14 18-4 41-31 10-44-11Z" fill="#c7c8b6" stroke="#878f7a"/>
+  <path data-structure="rectum" d="M243 60q14 20 13 44t-9 77l-20 18q-4-21 2-40 16-44-5-88Z" fill="#b7aa95" stroke="#867460"/>
   <path data-structure="fundus" d="M137 69Q119 53 129 36 142 20 163 31l23 28Z" fill="#c77f73" stroke="#8c5d54"/>
   <path data-structure="body" d="m137 69 49-10q17 21 12 52l-26 11q-15-32-35-53Z" fill="#d48f80" stroke="#8c5d54"/>
   <path data-structure="isthmus" d="m172 122 26-11 3 13-26 9Z" fill="#c27a70" stroke="#8c5d54"/>
@@ -76,11 +79,21 @@ const sagittalUterus = `
   <path data-structure="douglas" d="M202 103q10-5 24-4 7 15-8 41-9-10-16-37Z" fill="#a3bdd1" stroke="#6e879c"/>
   <path data-structure="uterosacral" d="m200 142 8-1 18-16" fill="none" stroke="#7b8b83" stroke-width="7" stroke-linecap="round"/>`;
 
-export const sideStructures = new Set(['fundus', 'body', 'isthmus', 'cervix', 'douglas', 'uterosacral']);
+export const sideStructures = new Set(['fundus', 'body', 'isthmus', 'cervix', 'douglas', 'uterosacral', 'bladder', 'rectum']);
+
+const uterusCutaway = `
+  <path d="M152 26q36 4 51 39t-8 67l3 40q-14 20-29 0l-4-40q-12-28-43-53-10-20 2-38t28-15Z" fill="#dca789" stroke="#9c6454" stroke-width="2"/>
+  <path data-structure="myometrium" d="M147 33q32 3 47 36t-6 65l3 32q-7 10-15 2l-4-37q-15-32-41-49-13-18-1-37t17-12Z" fill="#c17c6e" stroke="#9a5f55" stroke-width="2"/>
+  <path data-structure="endometrium" d="M138 59q16-9 31 7 16 14 15 32l-8 29q-6-27-24-42-14-12-14-26Z" fill="#f0b899" stroke="#aa6759" stroke-width="2"/>
+  <path d="M145 62q28 6 32 32l-3 26q-5-20-16-34-9-10-13-24Z" fill="#623a37"/>
+  <path data-structure="endocervical-canal" d="M175 123q5 10 7 21l1 30" fill="none" stroke="#763f3e" stroke-width="6" stroke-linecap="round"/>
+  <ellipse data-structure="internal-os" cx="175" cy="123" rx="4.5" ry="3.2" fill="#7c5148" stroke="#573635"/>
+  <ellipse data-structure="external-os" cx="183" cy="174" rx="4.5" ry="3.2" fill="#7c5148" stroke="#573635"/>`;
 
 export function uterusPlate(view, L) {
+  const cutaway = view === 'cutaway';
   const sagittal = view === 'side';
   const label = L('Skema anatomi uterus dan struktur sekitarnya', 'Schematic of the uterus and surrounding structures');
   const description = sagittal ? `<g class="lab-plate-label"><text x="105" y="174" text-anchor="middle">${L('Kandung kemih','Bladder')}</text><text x="266" y="87">${L('Rektum','Rectum')}</text><text x="62" y="45">${L('Anterior','Anterior')}</text><text x="316" y="45" text-anchor="end">${L('Posterior','Posterior')}</text></g>` : '';
-  return `<svg class="anatomy-plate" viewBox="0 0 360 215" role="img" aria-label="${label}">${sagittal ? sagittalUterus : uterusPaths}${description}</svg>`;
+  return `<svg class="anatomy-plate" viewBox="0 0 360 215" role="img" aria-label="${label}">${cutaway ? uterusCutaway : sagittal ? sagittalUterus : uterusPaths}${description}</svg>`;
 }

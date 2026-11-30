@@ -1,61 +1,81 @@
-import { choiceOptions, labelQuiz, structures, structureGroups } from './content.js';
+import { adjacentStructures, choiceOptions, cutawayStructures, labelQuiz, structures, structureGroups } from './content.js';
 import { sideStructures, uterusPlate } from './plates.js';
 
-export function setupUterus({L, session, plate, orbit, getScene}) {
-  const state = {mode: 'explore', view: 'front', structureId: 'fundus', family: 'uterus', card: 0, answer: null, correct: 0};
+const anatomy = [...structures, ...adjacentStructures, ...cutawayStructures];
+const posterior = new Set(['douglas', 'uterosacral', 'rectum']);
+const quizCards = [...labelQuiz, ...cutawayStructures.map(entry => entry.id)];
+
+export function setupUterus({L, session, plate, orbit, getScene, initialMode}) {
+  const state = {mode: initialMode === 'quiz' ? 'quiz' : 'explore', view: 'front', family: 'uterus', structureId: 'fundus', cut: false, quiz: 'label', card: 0, answer: null, correct: 0};
+  const questions = new Map();
   const label = entry => L(...entry.label);
   const note = entry => L(...entry.note);
-  const byId = id => structures.find(entry => entry.id === id);
+  const byId = id => anatomy.find(entry => entry.id === id);
   const button = (action, name, attributes = '') => `<button class="lab-action" type="button" data-lab-action="${action}" ${attributes}>${name}</button>`;
-  orbit.innerHTML = button('view:front', L('Tampak depan','Anterior view'), 'aria-pressed="true"') + button('view:side', L('Irisan samping','Side view'), 'aria-pressed="false"') + button('view:back', L('Tampak belakang','Posterior view'), 'aria-pressed="false"');
+  orbit.innerHTML = button('view:front', L('Tampak depan','Anterior view')) + button('view:side', L('Tampak samping','Side view')) + button('view:back', L('Tampak belakang','Posterior view'));
   session.innerHTML = `<div class="lab-tabs" aria-label="${L('Mode pembelajaran','Study mode')}">
-    ${button('mode:explore', L('Jelajahi','Explore'), 'aria-pressed="true"')}${button('mode:quiz', L('Kuis label','Label quiz'), 'aria-pressed="false"')}</div>
+    ${button('mode:explore', L('Jelajahi','Explore'))}${button('mode:quiz', L('Kuis label','Label quiz'))}</div>
     <div data-explore-panel><label class="lab-label" for="lab-structure-group">${L('Kelompok anatomi','Anatomical group')}</label>
       <select id="lab-structure-group">${Object.entries(structureGroups).map(([id, wording]) => `<option value="${id}">${L(...wording)}</option>`).join('')}</select>
-      <div class="lab-tags" data-lab-structures>${structures.map(entry => button(`pick:${entry.id}`, label(entry), `data-family="${entry.family}"`)).join('')}</div>
+      <div class="lab-tags" data-lab-structures>${anatomy.map(entry => button(`pick:${entry.id}`, label(entry), `data-family="${entry.family}"`)).join('')}</div>
       <div data-structure-note class="lab-note" aria-live="polite"><strong></strong><p></p></div>
+      <label class="lab-check"><input type="checkbox" data-lab-cutaway> ${L('Tampilkan potongan sagital','Show sagittal cutaway')}</label>
     </div>
-    <div data-explore-quiz hidden><div data-quiz-prompt class="lab-note" aria-live="polite"></div><div data-quiz-options class="lab-quiz-options"></div>
-    <p data-quiz-feedback class="lab-feedback" role="status"></p>
+    <div data-explore-quiz hidden>
+      <label class="lab-label" for="uterus-quiz-mode">${L('Jenis soal','Question type')}</label>
+      <select id="uterus-quiz-mode"><option value="label">${L('Kenali label','Identify the highlighted structure')}</option><option value="locate">${L('Temukan struktur','Locate a structure')}</option></select>
+      <div data-quiz-prompt class="lab-note" aria-live="polite"></div><div data-quiz-options class="lab-quiz-options"></div>
+      <p data-quiz-feedback class="lab-feedback" role="status"></p>
       ${button('quiz-next', L('Soal berikutnya','Next question'), 'hidden')}${button('quiz-reset', L('Ulangi kuis','Restart quiz'), 'hidden')}
     </div>`;
   const q = selector => session.querySelector(selector);
   const groupControl = q('#lab-structure-group');
+  const cutControl = q('[data-lab-cutaway]');
   const quizOptions = q('[data-quiz-options]');
   const feedback = q('[data-quiz-feedback]');
-  const visualId = () => state.mode === 'quiz' ? labelQuiz[state.card] : state.structureId;
-  const isPosterior = id => id === 'douglas' || id === 'uterosacral';
-  let renderedView;
+  const visualId = () => state.mode === 'quiz' ? quizCards[state.card] : state.structureId;
+  const cutaway = id => byId(id)?.family === 'cutaway';
+  let renderedPlate;
   let quizKey;
   let currentScene;
 
   function updateQuiz() {
-    // The viewport can change while the learner is on a quiz answer button.
-    // Keep the existing buttons in the DOM if the question has not changed.
-    const key = `${state.card}:${state.answer}`;
+    const key = `${state.quiz}:${state.card}:${state.answer}`;
     if (key === quizKey) return;
     quizKey = key;
-    const current = byId(labelQuiz[state.card]);
+    const current = byId(visualId());
     const prompt = q('[data-quiz-prompt]');
     q('[data-lab-action="quiz-next"]').hidden = !state.answer || !current;
     q('[data-lab-action="quiz-reset"]').hidden = Boolean(current);
-    prompt.textContent = current
-      ? L(`${state.card + 1}/${labelQuiz.length} · Struktur apa yang berwarna emas?`, `${state.card + 1}/${labelQuiz.length} · Which structure is highlighted in gold?`)
-      : L(`Jawaban benar: ${state.correct} dari ${labelQuiz.length}.`, `Correct answers: ${state.correct} of ${labelQuiz.length}.`);
-    quizOptions.innerHTML = current ? choiceOptions(structures, current.id, state.card).map(entry => button(`answer:${entry.id}`, label(entry), state.answer ? 'disabled' : '')).join('') : '';
+    if (!current) {
+      prompt.textContent = L(`Jawaban benar: ${state.correct} dari ${quizCards.length}.`, `Correct answers: ${state.correct} of ${quizCards.length}.`);
+      quizOptions.replaceChildren();
+      return;
+    }
+    const index = `${state.card + 1}/${quizCards.length}`;
+    prompt.textContent = state.quiz === 'label'
+      ? L(`${index} · Struktur apa yang diberi penanda emas?`, `${index} · Which structure has the gold highlight?`)
+      : L(`${index} · Pilih ${label(current)} pada model atau skema.`, `${index} · Select ${label(current)} on the model or diagram.`);
+    if (!questions.has(state.card)) questions.set(state.card, choiceOptions(anatomy, current.id));
+    const options = questions.get(state.card).map(entry => button(`answer:${entry.id}`, label(entry), state.answer ? 'disabled' : '')).join('');
+    quizOptions.innerHTML = state.quiz === 'label' ? options : `<details class="lab-answer-alternates"><summary>${L('Pilih dari daftar struktur','Choose from structure list')}</summary><div class="lab-quiz-options">${options}</div></details>`;
   }
   function update() {
     const id = visualId();
     const scene = getScene();
-    const plateView = state.view === 'front' ? 'front' : 'side';
-    if (renderedView !== plateView) {
-      plate.innerHTML = uterusPlate(plateView, L);
-      renderedView = plateView;
+    const cut = state.mode === 'quiz' ? cutaway(id) : state.cut;
+    const highlight = state.mode === 'quiz' && state.quiz === 'locate' && !state.answer ? null : id;
+    const plateView = cut ? 'cutaway' : state.view === 'front' ? 'front' : 'side';
+    if (!scene) {
+      if (renderedPlate !== plateView) {
+        plate.innerHTML = uterusPlate(plateView, L);
+        renderedPlate = plateView;
+      }
+      for (const shape of plate.querySelectorAll('[data-structure]')) shape.classList.toggle('is-target', shape.dataset.structure === highlight);
     }
-    for (const shape of plate.querySelectorAll('[data-structure]')) shape.classList.toggle('is-target', shape.dataset.structure === id);
     if (scene !== currentScene) scene?.view(state.view);
     currentScene = scene;
-    scene?.update({structureId: id});
+    scene?.update({structureId: highlight, cutaway: cut, contextId: id, mode: state.mode === 'quiz' ? state.quiz : 'explore'});
     orbit.querySelectorAll('button').forEach(control => {
       const isBack = control.dataset.labAction === 'view:back';
       control.hidden = isBack && !scene;
@@ -66,6 +86,7 @@ export function setupUterus({L, session, plate, orbit, getScene}) {
     q('[data-explore-quiz]').hidden = state.mode !== 'quiz';
     for (const mode of ['explore','quiz']) q(`[data-lab-action="mode:${mode}"]`).setAttribute('aria-pressed', String(state.mode === mode));
     groupControl.value = state.family;
+    cutControl.checked = state.cut;
     for (const control of session.querySelectorAll('[data-family]')) {
       control.hidden = control.dataset.family !== state.family;
       control.setAttribute('aria-pressed', String(control.dataset.labAction === `pick:${state.structureId}`));
@@ -80,17 +101,41 @@ export function setupUterus({L, session, plate, orbit, getScene}) {
     getScene()?.view(name);
     update();
   }
+  function positionFor(id) {
+    if (cutaway(id) || id === 'bladder') return 'side';
+    if (posterior.has(id)) return getScene() ? 'back' : 'side';
+    return 'front';
+  }
+  function answer(id) {
+    if (state.mode !== 'quiz' || state.answer || !visualId() || !byId(id)) return;
+    state.answer = id;
+    const correct = id === visualId();
+    if (correct) state.correct += 1;
+    const result = byId(visualId());
+    feedback.textContent = `${correct ? L('Benar.','Correct.') : `${L('Jawaban','Answer')}: ${label(result)}.`} ${note(result)}`;
+    update();
+    q('[data-lab-action="quiz-next"]').focus();
+  }
   function pick(id) {
     const selected = byId(id);
-    if (state.mode !== 'explore' || !selected) return;
+    if (!selected) return;
+    if (state.mode === 'quiz') {
+      if (state.quiz === 'locate') answer(id);
+      return;
+    }
     state.structureId = id;
     state.family = selected.family;
-    if (isPosterior(id)) view(getScene() ? 'back' : 'side');
-    else if (state.view !== 'front' && !sideStructures.has(id)) view('front');
-    else update();
+    state.cut = cutaway(id);
+    view(positionFor(id));
   }
-  function viewQuestion() {
-    view(isPosterior(visualId()) ? (getScene() ? 'back' : 'side') : 'front');
+  function resetQuiz() {
+    state.card = 0;
+    state.correct = 0;
+    state.answer = null;
+    feedback.textContent = '';
+    questions.clear();
+    quizKey = null;
+    view(positionFor(visualId()));
   }
   function click(event) {
     const action = event.target.closest('[data-lab-action]')?.dataset.labAction;
@@ -98,32 +143,29 @@ export function setupUterus({L, session, plate, orbit, getScene}) {
     const [type, id] = action.split(':');
     if (type === 'mode') {
       state.mode = id;
-      viewQuestion();
+      view(positionFor(visualId()));
     } else if (type === 'view') {
-      // Preserve a visible highlight in the 2D quiz when the question is about
-      // a structure outside the midsagittal plane.
-      if (!getScene() && state.mode === 'quiz' && id !== 'front' && !sideStructures.has(visualId())) return;
+      // Keep a visible highlight when an adnexal structure lies outside the 2D plane.
+      if (!getScene() && state.mode === 'quiz' && id !== 'front' && !sideStructures.has(visualId()) && !cutaway(visualId())) return;
       view(id);
     } else if (type === 'pick') pick(id);
-    else if (type === 'answer' && state.mode === 'quiz' && !state.answer && visualId()) {
-      state.answer = id;
-      const correct = id === visualId();
-      if (correct) state.correct += 1;
-      const result = byId(visualId());
-      feedback.textContent = `${correct ? L('Benar.','Correct.') : `${L('Jawaban','Answer')}: ${label(result)}.`} ${note(result)}`;
-      update();
-      q('[data-lab-action="quiz-next"]').focus();
-    } else if (type === 'quiz-next' || type === 'quiz-reset') {
-      if (type === 'quiz-reset') { state.card = 0; state.correct = 0; }
-      else state.card += 1;
-      state.answer = null;
-      feedback.textContent = '';
-      viewQuestion();
-      (quizOptions.querySelector('button') || q('[data-lab-action="quiz-reset"]')).focus();
+    else if (type === 'answer') answer(id);
+    else if (type === 'quiz-next' || type === 'quiz-reset') {
+      if (type === 'quiz-reset') resetQuiz();
+      else {
+        state.card += 1;
+        state.answer = null;
+        feedback.textContent = '';
+        view(positionFor(visualId()));
+      }
+      (quizOptions.querySelector('summary,button') || q('[data-lab-action="quiz-reset"]')).focus();
     }
   }
   function change(event) {
-    if (event.target === groupControl) pick(structures.find(entry => entry.family === groupControl.value).id);
+    const control = event.target;
+    if (control === groupControl) pick(anatomy.find(entry => entry.family === groupControl.value).id);
+    else if (control === cutControl) pick(cutControl.checked ? 'endometrium' : 'fundus');
+    else if (control.id === 'uterus-quiz-mode') { state.quiz = control.value; resetQuiz(); }
   }
   function platePick(event) {
     const shape = event.target.closest('[data-structure]');

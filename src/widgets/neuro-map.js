@@ -8,21 +8,21 @@ const arms = {
   ],
   sensory: [
     ['C5', 'Lengan atas lateral', 'Lateral upper arm', [69, 23]],
-    ['C6', 'Ibu jari', 'Thumb', [21, 80]],
-    ['C7', 'Jari tengah', 'Middle finger', [42, 89]],
-    ['C8', 'Jari kelingking', 'Little finger', [64, 86]],
+    ['C6', 'Ibu jari', 'Thumb', [15, 79]],
+    ['C7', 'Jari tengah', 'Middle finger', [44, 87]],
+    ['C8', 'Jari kelingking', 'Little finger', [73, 82]],
     ['T1', 'Sisi medial lipat siku', 'Medial elbow crease', [59, 43]],
   ],
   power: [
     ['shoulder-abduction', 'C5–C6', [68, 19]],
-    ['elbow-flexion', 'C5–C6', [69, 41]],
-    ['elbow-extension', 'C7', [53, 34]],
-    ['wrist-extension', 'C6–C7', [30, 57]],
-    ['wrist-flexion', 'C7–C8', [48, 62]],
-    ['finger-extension', 'C7–C8', [45, 82]],
-    ['finger-abduction', 'T1', [68, 86]],
-    ['thumb-abduction', 'T1', [19, 86]],
-    ['grip', 'C8–T1', [53, 85]],
+    ['elbow-flexion', 'C5–C6', [76, 43]],
+    ['elbow-extension', 'C7', [48, 32]],
+    ['wrist-extension', 'C6–C7', [25, 56]],
+    ['wrist-flexion', 'C7–C8', [52, 58]],
+    ['finger-extension', 'C7–C8', [38, 76]],
+    ['finger-abduction', 'T1', [75, 80]],
+    ['thumb-abduction', 'T1', [16, 82]],
+    ['grip', 'C8–T1', [55, 90]],
   ],
 };
 
@@ -177,14 +177,15 @@ function render(context) {
     <div class="exam-map-layout"><figure class="exam-map exam-limb ${side === 'left' ? 'exam-patient-left' : ''} ${state.lastPoint && mode === 'reflex' ? 'exam-react' : ''}">
     ${limbIllustration(lower)}${markers.join('')}<figcaption>${sideLabel(context, side)}</figcaption>
     </figure><div class="exam-actions">
+    ${activePower ? `<div class="exam-grader"><h4>${esc(rowLabel(context, activePower))}</h4>
+      <p>${phrase(context, 'Pilih nilai MRC berdasarkan usaha pasien.', 'Grade the observed movement using the MRC scale.')}</p>
+      ${choiceBar(context, 'MRC 0–5', grades.map(([idText, enText], grade) => control('grade-' + grade,
+        grade + ' · ' + phrase(context, idText, enText), { selected: state.grade === grade })))}</div>` : ''}
       ${mode === 'reflex' ? instrument('tendon-hammer') : ''}
       ${control('use-tool', phrase(context, source[1], source[2]), { source: source[0], selected: state.activeTool === source[0], className: 'exam-tool' })}
       ${legend.length ? legend.join('') : `<p>${phrase(context, 'Tidak ada titik dalam latihan ulang ini.', 'This retry has no assigned sites here.')}</p>`}
     </div></div>
-    ${activePower ? `<div class="exam-grader"><h4>${esc(rowLabel(context, activePower))}</h4>
-      <p>${phrase(context, 'Pilih nilai MRC berdasarkan usaha pasien.', 'Grade the observed movement using the MRC scale.')}</p>
-      ${choiceBar(context, 'MRC 0–5', grades.map(([idText, enText], grade) => control('grade-' + grade,
-        grade + ' · ' + phrase(context, idText, enText), { selected: state.grade === grade })))}</div>` : ''}`);
+`);
 }
 
 function apply(context, { id, source }) {

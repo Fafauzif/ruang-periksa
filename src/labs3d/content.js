@@ -44,11 +44,25 @@ export const structures = [
   structure('douglas', 'support', ['Kavum Douglas', 'Pouch of Douglas'], ['Reses peritoneum di antara uterus dan rektum. Cairan bebas dapat berkumpul di sini.', 'The peritoneal recess between the uterus and rectum. Free fluid may collect here.']),
 ];
 
+export const adjacentStructures = [
+  structure('bladder', 'support', ['Kandung kemih', 'Bladder'], ['Terletak di depan uterus. Rongga peritoneum di antara keduanya disebut kavum vesikouterina.', 'Lies anterior to the uterus. The peritoneal recess between them is the vesicouterine pouch.']),
+  structure('rectum', 'support', ['Rektum', 'Rectum'], ['Terletak di belakang uterus. Kavum Douglas berada di antara kedua organ.', 'Lies posterior to the uterus. The pouch of Douglas is between the two organs.']),
+];
+
+export const cutawayStructures = [
+  structure('endometrium', 'cutaway', ['Endometrium', 'Endometrium'], ['Lapisan yang melapisi rongga uterus. Ketebalannya berubah sepanjang siklus menstruasi.', 'The lining of the uterine cavity. Its thickness changes throughout the menstrual cycle.']),
+  structure('myometrium', 'cutaway', ['Miometrium', 'Myometrium'], ['Lapisan otot polos uterus yang menebal saat hamil dan berkontraksi saat persalinan.', 'The smooth muscle layer of the uterus, which grows during pregnancy and contracts in labour.']),
+  structure('endocervical-canal', 'cutaway', ['Kanal endoserviks', 'Endocervical canal'], ['Saluran dalam serviks yang menghubungkan rongga uterus dengan vagina.', 'The cervical passage connecting the uterine cavity and vagina.']),
+  structure('internal-os', 'cutaway', ['Ostium internum', 'Internal os'], ['Muara bagian atas kanal serviks, pada peralihan ke rongga uterus.', 'The upper opening of the cervical canal into the uterine cavity.']),
+  structure('external-os', 'cutaway', ['Ostium eksternum', 'External os'], ['Muara bawah serviks yang dapat terlihat saat pemeriksaan spekulum.', 'The lower opening of the cervix, visible during speculum examination.']),
+];
+
 export const structureGroups = {
   uterus: ['Uterus', 'Uterus'],
   adnexa: ['Tuba dan ovarium', 'Tubes and ovaries'],
   support: ['Penyangga dan relasi', 'Support and relations'],
   vessels: ['Pembuluh dan ureter', 'Vessels and ureter'],
+  cutaway: ['Lapisan dan kanal', 'Layers and canal'],
 };
 
 export const labSources = {
@@ -57,6 +71,7 @@ export const labSources = {
     ['Geeky Medics · Types of Fetal Positions', 'https://www.youtube.com/watch?v=-CLxiLOXdH4'],
     ['MSD Manual · Fetal Presentation, Position, and Lie', 'https://www.msdmanuals.com/professional/gynecology-and-obstetrics/intrapartum-complications/fetal-presentation%2C-position%2C-and-lie-including-breech-presentation?langselector=1'],
     ['NCBI Bookshelf · Labor & Delivery Care', 'https://www.ncbi.nlm.nih.gov/books/NBK615337/'],
+    ['WHO · Managing Complications in Pregnancy and Childbirth', 'https://iris.who.int/handle/10665/255760'],
   ],
   uterus: [
     ['Geeky Medics · Anatomy of the Uterus and Ovaries', 'https://www.youtube.com/watch?v=J3oky60tXCc'],
@@ -71,14 +86,26 @@ export const positionQuiz = ['lop', 'complete', 'roa', 'transverse', 'frank', 'l
 export const labelQuiz = ['cervix', 'ampulla', 'uterosacral', 'ovaries', 'uterine-artery', 'round', 'douglas', 'fimbriae', 'isthmus', 'broad', 'ureter', 'fundus', 'body', 'tubal-isthmus', 'ovarian-ligament', 'cardinal', 'ovarian-artery'];
 export const shuffledMovements = [3, 5, 1, 6, 0, 4, 2];
 
-export function choiceOptions(entries, targetId, rotation = 0) {
+function shuffled(entries, random) {
+  const result = [...entries];
+  for (let index = result.length - 1; index > 0; index--) {
+    const swap = Math.floor(random() * (index + 1));
+    [result[index], result[swap]] = [result[swap], result[index]];
+  }
+  return result;
+}
+
+export function choiceOptions(entries, targetId, random = Math.random) {
   const target = entries.find(entry => entry.id === targetId);
   if (!target) return [];
   const others = entries.filter(entry => entry !== target);
   const related = others.filter(entry => (entry.family && entry.family === target.family) || (entry.type && entry.type === target.type));
-  const alternatives = [...new Set([...related, ...others])].slice(0, 3);
-  alternatives.splice(rotation % (alternatives.length + 1), 0, target);
-  return alternatives;
+  const mixed = others.filter(entry => !related.includes(entry));
+  const similarCount = Math.min(related.length, 2);
+  const similar = shuffled(related, random).slice(0, similarCount);
+  const different = shuffled(mixed, random).slice(0, 3 - similarCount);
+  const remaining = shuffled(others.filter(entry => !similar.includes(entry) && !different.includes(entry)), random);
+  return shuffled([target, ...similar, ...different, ...remaining.slice(0, 3 - similar.length - different.length)], random);
 }
 
 export function gradeMovement(currentIndex, choiceId) {

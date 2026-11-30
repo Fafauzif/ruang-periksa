@@ -5,15 +5,20 @@ import { decks, startDrill, answerDrill, drillResults, drillDuration } from '../
 test('every deck has bilingual questions, answers, distractors and rationales', () => {
   assert.equal(decks.length,5);
   const ids = new Set();
+  let illustrated = 0;
   for (const deck of decks) {
+    assert.ok(deck.cards.length >= 8 && deck.cards.length <= 10);
     for (const card of deck.cards) {
       assert.equal(ids.has(card.id),false);
       ids.add(card.id);
       assert.ok(card.choices[card.answer]);
       for (const pair of [deck.title,card.question,card.rationale,...card.choices]) assert.ok(pair[0] && pair[1]);
       assert.match(card.source,/^https:/);
+      if (card.image) illustrated++;
     }
   }
+  assert.ok(ids.size >= 40 && ids.size <= 50);
+  assert.ok(illustrated >= 20);
 });
 
 test('a missed card can be prioritised and each answer can be submitted only once before the timer expires', () => {

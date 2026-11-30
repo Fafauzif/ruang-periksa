@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cases, caseById } from '../src/cases.js';
-import { createCircuit, normalizeCircuit, enterCircuitStation, circuitRemaining, completeCircuitStation, nextCircuitStation, circuitReport, readingDuration } from '../src/circuit.js';
+import { createCircuit, normalizeCircuit, enterCircuitStation, circuitRemaining, completeCircuitStation, nextCircuitStation, abandonCircuit, circuitReport, readingDuration } from '../src/circuit.js';
 
 const startAt = 4_000_000;
 function create(track, count) {
@@ -60,4 +60,17 @@ test('circuit report aggregates only the completed linked stations and allocates
   assert.ok(report.weak.length > 0);
   assert.equal(Object.values(report.domains).reduce((sum, domain) => sum + domain.points,0),3);
   assert.equal(completeCircuitStation(circuit,attempts.at(-1)),circuit);
+});
+
+test('a circuit can be abandoned during reading, during an exam, or between stations', () => {
+  const reading = create('mixed',3);
+  assert.deepEqual(abandonCircuit(reading,[],reading.id),{active:null});
+  assert.equal(abandonCircuit(reading,[],'another-run'),null);
+  const exam = enterCircuitStation(reading,startAt+5_000);
+  const active = {id:exam.steps[0].attemptId,circuitId:exam.id,endedAt:null};
+  assert.deepEqual(abandonCircuit(exam,[active],exam.id),{active});
+  const submitted = {...active,endedAt:startAt+7_000};
+  const interval = completeCircuitStation(exam,submitted,startAt+7_000);
+  assert.deepEqual(abandonCircuit(interval,[submitted],exam.id),{active:null});
+  assert.equal(abandonCircuit({...interval,phase:'finished'},[],exam.id),null);
 });

@@ -1,7 +1,7 @@
 import { encounterById } from '../src/variants.js';
 import { defaultModel, models } from '../src/patient.js';
 import { coachCriteria, coachOptions, debriefOptions, maxCoachText, validDebriefSelection } from '../src/coaching.js';
-import { apiError, claimQuota, guard, readJson, sendError, sendJson, startPost } from './_access.js';
+import { apiError, guard, readJson, routeChat, sendError, sendJson, startPost } from './_access.js';
 import { providerCeilings } from './patient.js';
 
 const supportedModels = new Set(models.map(model => model.id));
@@ -113,7 +113,6 @@ export default async function coach(req, res) {
       sendJson(res, 200, { source: 'local' });
       return;
     }
-    await claimQuota(user.id, 'patient');
     const headers = {
       authorization: `Bearer ${key}`,
       'content-type': 'application/json',
@@ -122,18 +121,20 @@ export default async function coach(req, res) {
     const referrer = process.env.OPENROUTER_HTTP_REFERER?.trim();
     if (referrer) headers['HTTP-Referer'] = referrer;
 
-    let selection = null;
-    try {
-      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(buildCoachRequest(fields)),
-        signal: AbortSignal.timeout(3700),
-      });
-      if (response.ok) selection = parseCoachResult(fields, await response.json());
-    } catch {
-      // The browser keeps the authored feedback even when routing is unavailable.
-    }
+    const selection = await routeChat(user.id, async () => {
+      try {
+        const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(buildCoachRequest(fields)),
+          signal: AbortSignal.timeout(6500),
+        });
+        const parsed = response.ok ? parseCoachResult(fields, await response.json()) : null;
+        return parsed?.topic === 'unknown' ? null : parsed;
+      } catch {
+        return null;
+      }
+    });
     sendJson(res, 200, selection ? { source: 'ai', ...selection } : { source: 'local' });
   } catch (error) {
     sendError(res, error);

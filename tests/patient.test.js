@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import patientHandler, { buildPatientRequest, parseProviderResult } from '../api/patient.js';
 import { cases, caseById } from '../src/cases.js';
-import { allowedIntents, defaultModel, models, patientReply, resolveLocal, sendPatient } from '../src/patient.js';
+import { encounterById } from '../src/variants.js';
+import { allowedIntents, defaultModel, models, nextSuggestions, patientReply, resolveLocal, sendPatient } from '../src/patient.js';
 
 const motor = caseById.get('motor-reflex');
 const cranial = caseById.get('cranial');
@@ -47,15 +48,18 @@ test('answer-key requests and out-of-scope questions leave case state untouched'
   assert.equal(reply('Do you have a red bicycle?', 'en').intent, null);
 });
 
-test('OpenRouter receives intent labels, not case facts or scoring', () => {
+test('OpenRouter receives the latest displayed patient line and intent labels, not hidden case facts', () => {
   const request = buildPatientRequest(motor, {
-    text: 'Sejak kapan, Bu?', model: defaultModel, context:{lastIntent:'symptoms'},
+    text: 'Sejak kapan, Bu?', model: defaultModel, context:{lastIntent:'symptoms', lastSpeech:motor.opening},
   });
   assert.equal(request.response_format.json_schema.strict, true);
   assert.equal(request.provider.require_parameters, true);
   assert.equal(request.provider.data_collection, 'deny');
   assert.deepEqual(request.provider.max_price, {prompt:0.3,completion:1.2});
   assert.ok(request.messages[0].content.includes('onset:'));
+  assert.deepEqual(JSON.parse(request.messages[1].content), {
+    question: 'Sejak kapan, Bu?', previous: 'symptoms', previousPatientLine: motor.opening,
+  });
   assert.ok(!JSON.stringify(request).includes(motor.topics.onset.id[0]));
   assert.ok(!JSON.stringify(request).includes(motor.topics.identity.en[0]));
   assert.equal(models.length, 4);
@@ -84,7 +88,7 @@ test('browser falls back on endpoint failure and never renders raw provider pros
   assert.equal(online.text, motor.topics.onset.en[0]);
 });
 
-test('server route authenticates and charges quota before OpenRouter; invalid outputs fall back', async t => {
+test('server charges only for a validated provider selection and retains atomic quota exhaustion', async t => {
   const previous = Object.fromEntries(['SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY','AI_ALLOWED_USER_IDS','OPENROUTER_API_KEY'].map(key => [key, process.env[key]]));
   t.after(() => {
     for (const [key,value] of Object.entries(previous)) {
@@ -101,6 +105,12 @@ test('server route authenticates and charges quota before OpenRouter; invalid ou
   let userId = invited;
   let quota = true;
   let routed = {intents:['onset']};
+  let providerTimeout = false;
+  let providerRelease;
+  let enteredProvider;
+  let holdProvider = false;
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
   t.mock.method(globalThis, 'fetch', async (input, init) => {
     const url = new URL(typeof input === 'string' ? input : input.url ?? input);
     calls.push(url.pathname);
@@ -111,6 +121,11 @@ test('server route authenticates and charges quota before OpenRouter; invalid ou
     }
     assert.equal(url.hostname, 'openrouter.ai');
     assert.match(new Headers(init.headers).get('authorization'), /^Bearer test-server-only$/);
+    if (providerTimeout) throw new DOMException('Timed out', 'TimeoutError');
+    if (holdProvider) await new Promise(resolve => {
+      providerRelease = resolve;
+      enteredProvider();
+    });
     return Response.json({choices:[{finish_reason:'stop', message:{content:JSON.stringify(routed)}}]});
   });
   const body = {caseId:motor.id,text:'When did the weakness start?',language:'en'};
@@ -130,16 +145,11 @@ test('server route authenticates and charges quota before OpenRouter; invalid ou
   assert.equal((await call('test.jwt',{...body,model:'unlisted'})).statusCode, 400);
   assert.deepEqual(calls.splice(0), ['/auth/v1/user']);
 
-  quota = false;
-  assert.equal((await call('test.jwt')).statusCode, 429);
-  assert.deepEqual(calls.splice(0), ['/auth/v1/user','/rest/v1/rpc/claim_ruang_periksa_ai_quota']);
-  quota = true;
-
   const valid = await call('test.jwt');
   assert.equal(valid.statusCode, 200);
   assert.equal(valid.body.source, 'ai');
   assert.equal(valid.body.text, motor.topics.onset.en[0]);
-  assert.deepEqual(calls.splice(0), ['/auth/v1/user','/rest/v1/rpc/claim_ruang_periksa_ai_quota','/api/v1/chat/completions']);
+  assert.deepEqual(calls.splice(0), ['/auth/v1/user','/api/v1/chat/completions','/rest/v1/rpc/claim_ruang_periksa_ai_quota']);
 
   const variant = await call('test.jwt', {...body,caseId:'motor-foot-drop'});
   assert.equal(variant.statusCode, 200);
@@ -147,9 +157,86 @@ test('server route authenticates and charges quota before OpenRouter; invalid ou
   assert.match(variant.body.text, /outside of my left knee/);
   assert.notEqual(variant.body.text, motor.topics.onset.en[0]);
 
+  calls.length = 0;
   routed = {intents:['private_fact']};
   const invalid = await call('test.jwt');
   assert.equal(invalid.statusCode, 200);
   assert.equal(invalid.body.source, 'local');
   assert.equal(invalid.body.text, motor.topics.onset.en[0]);
+  const authPath = '/auth/v1/user';
+  const providerPath = '/api/v1/chat/completions';
+  const quotaPath = '/rest/v1/rpc/claim_ruang_periksa_ai_quota';
+  assert.deepEqual(calls.splice(0), [authPath, providerPath]);
+
+  assert.equal((await call('test.jwt')).body.source, 'local');
+  assert.deepEqual(calls.splice(0), [authPath]);
+  now += 2500;
+  providerTimeout = true;
+  assert.equal((await call('test.jwt')).body.source, 'local');
+  assert.deepEqual(calls.splice(0), [authPath, providerPath]);
+
+  now += 2500;
+  providerTimeout = false;
+  routed = {intents:['onset']};
+  holdProvider = true;
+  const inProvider = new Promise(resolve => { enteredProvider = resolve; });
+  const active = call('test.jwt');
+  await inProvider;
+  assert.equal((await call('test.jwt')).body.source, 'local');
+  providerRelease();
+  assert.equal((await active).body.source, 'ai');
+  holdProvider = false;
+  assert.deepEqual(calls.splice(0), [authPath, providerPath, authPath, quotaPath]);
+
+  quota = false;
+  assert.equal((await call('test.jwt')).statusCode, 429);
+  assert.deepEqual(calls.splice(0), [authPath, providerPath, quotaPath]);
+  assert.equal((await call('test.jwt')).statusCode, 429);
+  assert.deepEqual(calls.splice(0), [authPath]);
+
+  now += 24 * 60 * 60 * 1000;
+  quota = true;
+  assert.equal((await call('test.jwt')).body.source, 'ai');
+  assert.deepEqual(calls.splice(0), [authPath, providerPath, quotaPath]);
+});
+
+test('Sari’s bleeding concern updates five fresh coaching chips and routes consent after explanation', () => {
+  const sari = caseById.get('implant');
+  const open = nextSuggestions(sari);
+  assert.equal(open[0].intent, 'identity');
+  assert.equal(open.length, 5);
+  for (const [language, text] of [['id', 'Apa yang paling Ibu khawatirkan?'], ['en', 'What worries you most?']]) {
+    const turn = resolveLocal(sari, { text, language });
+    assert.equal(turn.intent, 'concerns');
+    const attempt = { askedIntents: ['identity', 'symptoms', 'concerns'], lastIntent: turn.intent, lastSpeech: { text: turn.text } };
+    const context = nextSuggestions(sari, attempt);
+    assert.equal(context.length, 5);
+    assert.deepEqual(context.slice(0, 2).map(line => line.intent), ['bleeding_counsel', 'bleeding_safety']);
+    assert.ok(context.every(line => !attempt.askedIntents.includes(line.intent)));
+    const afterCounsel = nextSuggestions(sari, { ...attempt, lastIntent: 'bleeding_counsel' });
+    assert.equal(afterCounsel[0].intent, 'bleeding_safety');
+    const afterExplanation = nextSuggestions(sari, { ...attempt, lastIntent: 'explanation' });
+    assert.equal(afterExplanation[0].intent, 'consent');
+    assert.equal(nextSuggestions(sari, attempt, { guided: false }).some(line => line.coach), false);
+    const repeated = resolveLocal(sari, { text, language, context: { intentCounts: { concerns: 1 } } });
+    assert.notEqual(repeated.text, turn.text);
+    assert.ok(sari.topics.concerns[language].includes(repeated.text));
+  }
+  assert.equal(resolveLocal(sari, {text: 'Pola haid bisa berubah, Bu.', language: 'id'}).intent, 'bleeding_counsel');
+  assert.equal(resolveLocal(sari, {text: 'Call if you have heavy bleeding.', language: 'en'}).intent, 'bleeding_safety');
+  assert.equal(nextSuggestions(sari, {askedIntents: sari.suggestions.map(item => item.intent)}).length, 0);
+  const privateChart = encounterById.get('implant-privacy');
+  const concern = resolveLocal(privateChart, { text: 'Apa yang paling Ibu khawatirkan?', language: 'id' });
+  assert.equal(nextSuggestions(privateChart, {lastIntent: concern.intent, lastSpeech: {text: concern.text}})[0].intent, 'privacy');
+});
+
+test('every station handles ordinary Indonesian and English greetings offline', () => {
+  for (const chart of cases) {
+    assert.deepEqual(resolveLocal(chart, {text: 'Halo, Bu.'}), {
+      text: 'Halo, Dok.', intent: 'greeting', topicIds: ['greeting'], source: 'local',
+    });
+    assert.equal(resolveLocal(chart, {text: 'Selamat pagi!'}).intent, 'greeting');
+    assert.equal(resolveLocal(chart, {text: 'Hello!'}).text, 'Hello, Doctor.');
+    assert.equal(resolveLocal(chart, {text: 'Assalamualaikum.'}).text, 'Waalaikumsalam, Dok.');
+  }
 });
