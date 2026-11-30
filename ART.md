@@ -7,6 +7,7 @@ Ruang Periksa uses a warm teaching-hospital setting. Teal marks persistent navig
 | `public/art/nurses-station.webp` | Title scene with chart, door and journal hotspots | Original GPT Image environment, exported as WebP. |
 | `public/art/exam-room.webp`, `public/art/mira-*.webp` | Motor station room and reusable patient poses | Original GPT Image environment and matching transparent sprite sheet. Cells cropped and exported as WebP. |
 | `public/art/skills-lab.webp`, `public/art/kit-*.webp` | Simulation lab and contextual teaching props | Original GPT Image art. Transparent props cropped from an original sheet. Rendered props indicate station context and are illustrative. |
+| `public/art/{dimas,dewi,bayu,sari,nisa,lila}.webp` and `nisa-*.webp` | Six reusable portraits and the IUD pause and reassurance poses | Original GPT Image watercolor illustrations, isolated and cleaned as transparent WebP sprites. |
 | Remaining `public/art/` files | Cranial nerve patient and close-ups | Original GPT Image scenes from the preceding project build. |
 | UI components, icons, text | Interaction, exam observations and grading | Live HTML/CSS and Lucide icons. Self-hosted Newsreader and IBM Plex Sans from Fontsource packages. |
 

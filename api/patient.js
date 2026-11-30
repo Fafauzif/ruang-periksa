@@ -1,4 +1,4 @@
-import { cases } from '../src/cases.js';
+import { encounterById } from '../src/variants.js';
 import {
   allowedIntents,
   cleanIntents,
@@ -13,18 +13,13 @@ import {
 import { apiError, claimQuota, guard, readJson, sendError, sendJson, startPost } from './_access.js';
 
 const supportedModels = new Set(models.map(model => model.id));
-const providerCeilings = {
+export const providerCeilings = {
   'deepseek/deepseek-v4.1-flash-1017': { prompt: 0.30, completion: 1.20 },
   'qwen/qwen3.5-flash-02-23': { prompt: 0.065, completion: 0.26 },
   'google/gemini-3.1-flash-lite': { prompt: 0.25, completion: 1.50 },
   'anthropic/claude-sonnet-4.6': { prompt: 3, completion: 15 },
 };
 const languages = new Set(['id', 'en', 'auto']);
-
-function getCase(caseId) {
-  if (Array.isArray(cases)) return cases.find(entry => entry.id === caseId);
-  return Object.hasOwn(cases, caseId) ? cases[caseId] : undefined;
-}
 
 function requestFields(body) {
   if (body === null || typeof body !== 'object' || Array.isArray(body)
@@ -35,7 +30,7 @@ function requestFields(body) {
   if (!text || text.length > maxPatientText) {
     throw apiError(400, 'Enter a question of 420 characters or fewer.', 'INVALID_QUESTION');
   }
-  const caseData = getCase(body.caseId);
+  const caseData = encounterById.get(body.caseId);
   if (!caseData) throw apiError(404, 'The station was not found.', 'UNKNOWN_STATION');
   const model = body.model ?? defaultModel;
   if (!supportedModels.has(model)) throw apiError(400, 'Choose an available model.', 'UNKNOWN_MODEL');

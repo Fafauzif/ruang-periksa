@@ -141,6 +141,12 @@ test('server route authenticates and charges quota before OpenRouter; invalid ou
   assert.equal(valid.body.text, motor.topics.onset.en[0]);
   assert.deepEqual(calls.splice(0), ['/auth/v1/user','/rest/v1/rpc/claim_ruang_periksa_ai_quota','/api/v1/chat/completions']);
 
+  const variant = await call('test.jwt', {...body,caseId:'motor-foot-drop'});
+  assert.equal(variant.statusCode, 200);
+  assert.equal(variant.body.source, 'ai');
+  assert.match(variant.body.text, /outside of my left knee/);
+  assert.notEqual(variant.body.text, motor.topics.onset.en[0]);
+
   routed = {intents:['private_fact']};
   const invalid = await call('test.jwt');
   assert.equal(invalid.statusCode, 200);

@@ -1,6 +1,21 @@
 # Ruang Periksa
 
-Ruang Periksa is a browser-based clinical skills game. Open a case at the nurses' station, talk with the fictional patient, perform the requested exam and review the completed steps. Use Latihan for practice at your own pace or Simulasi OSCE for a seven-minute attempt. The practice checklist is based on the references displayed in each station.
+Ruang Periksa is a bilingual clinical skills game. Click the folder on the nurses’ desk to choose a station or open the shift journal to revisit old runs. Each station shows the patient, case task, tools, findings and conversation in their own areas.
+
+## Update an existing copy
+
+Extract the ZIP directly into the existing repository root and replace matching files. `package.json`, `index.html`, `api/`, and `src/` should sit at the same level they did before. The archive excludes Git metadata, deployment settings, private environment files, dependencies and build output. Check the changed files, then commit and push as usual.
+
+Version 3 uses the same local save keys and database schema as version 2. Existing completed attempts keep their previous scoring rules. Keep the Vercel domain and Supabase project the same to continue using those saves. A project that already deployed both included SQL migrations needs no new migration for this update.
+
+## Play modes
+
+- **Latihan / Practice** is untimed. Open the checklist to track actions. Use the tutor to ask about the station or request a worked example.
+- **OSCE 7 menit** finishes with a practice score and a checklist. The checklist starts hidden and remains available through its toggle.
+- **Lomba 14 menit / 14-minute competition** keeps a separate findings report. The score covers recorded actions. The report stays available for reflection.
+- **Implant, IUD and APN** use a procedure workbench. Drag tools to their destination, or select a tool then activate a destination by click or keyboard. Respond to scenario cues and clinical decisions. The workbench assesses simulation decisions and workflow on a manikin.
+
+The shift journal records the mode, score, and whether the checklist was opened in a timed attempt. A scored review links to the action record. Use **Perlu dilatih / Needs practice** to retry a specific criterion. Cases rotate across twelve authored encounters and eight patient characters. Replay this case uses the same chart.
 
 ## Run locally
 
@@ -11,7 +26,7 @@ npm ci
 npm run dev
 ```
 
-Open the address printed by Vite. The game and browser autosave work without accounts or API keys. Suggested questions and scripted patient replies are available in this mode. Audio transcription and AI-assisted interpretation need the hosted functions and configuration below.
+Open the address printed by Vite. The game and browser autosave work without accounts or API keys. Suggested questions, offline patient replies, rubric scoring, and reviewed tutor hints and examples are available in this mode. Audio transcription and OpenRouter features need the hosted functions and configuration below.
 
 ```sh
 npm run build
@@ -37,7 +52,7 @@ Using the new package on the same browser and origin imports Before the Bell sav
 
 [Supabase email OTP](https://supabase.com/docs/guides/auth/auth-email-passwordless) · [Custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp)
 
-## Enable patient chat and voice
+## Enable OpenRouter and voice
 
 Add these server-only variables to the same Vercel project and redeploy.
 
@@ -50,9 +65,9 @@ Add these server-only variables to the same Vercel project and redeploy.
 | `OPENROUTER_HTTP_REFERER` | Optional deployment origin for app attribution. |
 | `GEMINI_API_KEY` | A Google Gemini Developer API key for the project where eligible transcription usage is billed. |
 
-Use separate server keys and never prefix them with `VITE_`. The private routes use the signed-in account and the allowlist. Once the included quota migration is active, the server permits 60 patient requests and 30 transcription requests per allowed user per UTC day. The two features can be enabled separately. The Google developer benefit applies on the associated Google billing account. OpenRouter has its own billing.
+Use separate server keys and never prefix them with `VITE_`. The private routes use the signed-in account and the allowlist. Once the included quota migration is active, the server permits 60 OpenRouter requests shared by the patient, tutor, and debrief, plus 30 transcription requests per allowed user per UTC day. The two features can be enabled separately. The Google developer benefit applies on the associated Google billing account. OpenRouter has its own billing.
 
-OpenRouter interprets the player's typed or transcribed question. The case defines the patient's facts, consent responses, exam observations, and scoring. Scripted replies handle unavailable services. The microphone captures up to 20 seconds per clip. The transcription appears as a draft for editing before sending. The app does not keep raw audio in its save data.
+OpenRouter matches questions to authored responses and can select which scored skill to highlight in the debrief. The case defines the patient's facts, consent responses, exam observations, and scoring. The tutor uses station references and authored material. By default you request an AI debrief from the results sheet. Turn on **Review with AI after each station** under Settings to request it automatically on completion. The game delivers the score and local feedback first. When services are unavailable, it falls back to local patient and tutor responses. The microphone captures up to 20 seconds per clip. The transcription appears as a draft for editing before sending. The app does not keep raw audio in its save data.
 
 Test configured services with a dedicated account and synthetic input. Sign in, ask a mixed Indonesian/English question, record a short test utterance, and confirm that the reply stays in character. Start an attempt and reload. Try a second allowed browser with the same account to verify cloud saves. Test an unauthorized account to confirm that billed services remain locked. The source package does not contain live credentials.
 
@@ -60,10 +75,10 @@ Test configured services with a dedicated account and synthetic input. Sign in, 
 
 ## Maintain cases
 
-Clinical station definitions live in `src/cases.js`, `src/extra-cases.js`, and the cranial station data under `src/`. Keep case, action, and intent IDs stable so older attempts remain readable. Add new fictional patient facts as approved replies in each supported language. Keep exam results in the authored action data so the dialogue model cannot change what the player observes. Use the station's references when revising its practice checklist.
+Clinical station definitions live in `src/cases.js`, `src/extra-cases.js`, and the cranial station data under `src/`. Encounter variations live in `src/variants.js`. The assessment rules are in `src/assessment.js`, procedure activities in `src/procedures.js`, and coach material in `src/coaching.js`. Keep case, action, and intent IDs stable so older attempts remain readable. Add new fictional patient facts as approved replies in each supported language. Keep exam results in the authored action data so the dialogue model cannot change what the player observes. Use the station's references when revising its practice checklist.
 
 ## Release scope
 
-The timed OSCE includes two neurological encounters. The implant, IUD and APN entries are guided preparation and sequencing rehearsals for a skills lab. They use public references and course notes where available. Amy’s faculty-specific technique and scoring have not been verified. See [ART.md](ART.md) for artwork and interactive UI sources.
+The timed stations cover motor and reflex examination and cranial nerve examination. Implant, IUD and APN cover simulation workflow, communication and decisions in a skills lab. The linked references inform the content. Faculty-specific steps, examiner scoring and hands-on technique require the campus rubric and supervised practice. See [ART.md](ART.md) for artwork and interactive UI sources.
 
-Run `npm test` for patient routing, request permissions, microphone handling, and the Gemini request contract. Hosted Supabase, Gemini and OpenRouter checks require credentials and are separate from tests with synthetic requests.
+Run `npm test` for scoring, case rotation, workbench decisions, patient and tutor routing, request permissions, microphone handling, and the Gemini request contract. Hosted Supabase, Gemini and OpenRouter checks require credentials and are separate from tests with synthetic requests.

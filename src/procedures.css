@@ -1,0 +1,311 @@
+.procedure-workbench {
+  --wb-ink: #223933;
+  --wb-edge: #b5ac93;
+  --wb-accent: #815328;
+  color: var(--wb-ink);
+  background: #f2e8d0;
+  color-scheme: light;
+}
+
+.procedure-workbench :focus-visible {
+  outline: 2px solid #985617;
+  outline-offset: 2px;
+}
+
+.wb-phases {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 8px 8px 0;
+  border-bottom: 1px solid var(--wb-edge);
+  background: #ded0b4;
+}
+
+.wb-phase {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+  min-height: 48px;
+  padding: 6px 7px 7px;
+  border-radius: 6px 6px 0 0;
+  border: 1px solid #b2a484;
+  border-bottom: 0;
+  background: #ede0c4;
+  text-align: left;
+  font-size: .78rem;
+  font-weight: 650;
+  line-height: 1.15;
+  transition: background-color 150ms, transform 150ms;
+}
+
+.wb-phase > span {
+  color: #665235;
+  font-size: .68rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-phase:hover,
+.wb-phase[aria-pressed=true] {
+  transform: translateY(-2px);
+  background: #faf1db;
+}
+
+.wb-phase[aria-pressed=true] {
+  box-shadow: 0 2px #faf1db;
+  color: #1d493b;
+}
+
+.wb-body {
+  padding: 0 10px;
+  max-height: min(52svh, 390px);
+  overflow-y: auto;
+  scrollbar-color: #917c57 #eadcc1;
+  overscroll-behavior: contain;
+}
+
+.wb-steps {
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+}
+
+.wb-steps li + li { border-top: 1px solid #d5c9aa; }
+
+.wb-step {
+  display: grid;
+  grid-template-columns: 17px 1fr;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 37px;
+  padding: 8px 4px;
+  text-align: left;
+  font-size: .88rem;
+  line-height: 1.25;
+  border: 0;
+  background: transparent;
+  color: var(--wb-ink);
+}
+
+.wb-step > span:first-child {
+  color: #795323;
+  font-size: 1.10rem;
+  line-height: 1;
+}
+
+.wb-done > span:first-child { color: #225f4b; }
+
+.wb-step:not(.wb-done):hover {
+  background: #e8d8b4;
+  color: #193f32;
+}
+
+.wb-activity {
+  padding: 5px 0 11px;
+  animation: wb-open 210ms cubic-bezier(.2,.75,.35,1);
+}
+
+@keyframes wb-open {
+  from { opacity: .75; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.wb-back {
+  display: inline-block;
+  min-height: 35px;
+  padding: 4px;
+  background: transparent;
+  font-size: .78rem;
+  font-weight: 620;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.wb-activity h3 {
+  font-family: 'Newsreader Variable', Georgia, serif;
+  font-size: 1.27rem;
+  line-height: 1.05;
+}
+
+.wb-cue {
+  margin: 5px 0 9px;
+  font-size: .84rem;
+  line-height: 1.35;
+  color: #43554a;
+}
+
+.wb-tools,
+.wb-zones {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 6px;
+}
+
+.wb-tool,
+.wb-choice {
+  color: inherit;
+  background: #faf1de;
+  border: 1px solid #b4a98e;
+  border-radius: 3px;
+  font-size: .79rem;
+  line-height: 1.2;
+  min-height: 38px;
+}
+
+.wb-tool {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 5px;
+  text-align: left;
+  cursor: grab;
+  box-shadow: 0 2px 3px #6d5b3b28;
+  transition: transform 170ms, background 150ms;
+}
+
+.wb-tool:hover,
+.wb-tool[aria-pressed=true] {
+  background: #fff9e9;
+  border-color: #9d6c37;
+  transform: translateY(-2px);
+}
+
+.wb-tool[aria-pressed=true] { background: #f5e1ac; box-shadow: 0 3px 4px #6d5b3b41; }
+
+.wb-tool-icon {
+  position: relative;
+  flex: 0 0 17px;
+  width: 17px;
+  height: 13px;
+  border: 1px solid #806e48;
+  border-radius: 2px;
+  background: #ddcea6;
+}
+
+.wb-tool-icon::before {
+  content: '';
+  position: absolute;
+  inset: 2px 3px;
+  border-top: 1px solid #806e48;
+  border-bottom: 1px solid #806e48;
+}
+
+.wb-icon-fold { background: #f5ead2; box-shadow: inset -3px -3px #d6c6a6; }
+.wb-icon-sheet { width: 13px; flex-basis: 13px; height: 16px; background: #f2e0ad; }
+.wb-icon-monitor { background: #d4e4cb; }
+.wb-icon-monitor::before { transform: skewY(-16deg); }
+.wb-icon-pack::before { background: #8d9c77; }
+
+.wb-zones {
+  margin-top: 8px;
+}
+
+.wb-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+  min-height: 57px;
+  padding: 6px 7px;
+  color: #153f33;
+  background: #d5dfc7;
+  border: 1px solid #728773;
+  border-radius: 6px;
+  text-align: left;
+  font-size: .76rem;
+  box-shadow: inset 0 1px 3px #35453530, 0 1px 0 #fff8df;
+  transition: background 180ms;
+}
+
+.wb-zone[data-drop-zone=docs] {
+  background: #e6d6ac;
+  border-color: #a7926d;
+  color: #4b3c24;
+}
+
+.wb-zone:hover, .wb-dragging .wb-zone {
+  background: #e5ebd3;
+}
+
+.wb-zone[data-drop-zone=docs]:hover,
+.wb-dragging .wb-zone[data-drop-zone=docs] { background: #f0e1b9; }
+
+.wb-placed {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 3px 4px;
+  color: #304b39;
+  background: #f3efd7;
+  border-radius: 2px;
+  animation: wb-seat 220ms cubic-bezier(.2,.75,.35,1);
+}
+
+.wb-placed .wb-tool-icon { transform: scale(.8); }
+
+@keyframes wb-seat {
+  from { opacity: .75; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.wb-primary {
+  min-height: 37px;
+  margin-top: 8px;
+  padding: 4px 10px;
+  background: #694b2a;
+  color: #fff5df;
+  font-size: .83rem;
+  border-radius: 4px;
+}
+
+.wb-primary:not(:disabled):hover { background: #81582e; }
+
+.wb-next { margin: 0 0 10px; }
+
+.wb-primary:disabled {
+  cursor: default;
+  background: #ded1b6;
+  color: #5a553e;
+  opacity: 1;
+}
+
+.wb-decisions {
+  display: grid;
+  gap: 6px;
+}
+
+.wb-choice {
+  text-align: left;
+  padding: 6px 8px;
+  transition: background 140ms;
+}
+
+.wb-choice:hover { background: #eadab9; }
+
+.wb-status {
+  min-height: 33px;
+  padding: 6px 10px;
+  background: #e0e3c9;
+  color: #234637;
+  border-top: 1px solid #b5bba1;
+  font-size: .77rem;
+  line-height: 1.3;
+}
+
+.wb-status:empty { display: none; }
+
+.wb-attention {
+  background: #f3dfba;
+  color: #613b29;
+  border-top-color: #c5a476;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .procedure-workbench *, .procedure-workbench *::before { animation: none; transition: none; }
+  .wb-tool:hover, .wb-tool[aria-pressed=true],
+  .wb-phase:hover, .wb-phase[aria-pressed=true] { transform: none; }
+}
+
+.app-reduced .procedure-workbench * { animation: none; transition: none; }
+.app-reduced :is(.wb-tool,.wb-phase):is(:hover,[aria-pressed=true]) { transform: none; }
