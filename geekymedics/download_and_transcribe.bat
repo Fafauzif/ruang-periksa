@@ -64,8 +64,9 @@ python -m yt_dlp --no-overwrites --merge-output-format mp4 -f "bv*+ba/b" -o "vid
 
 echo [4/4] Writing and running local Whisper transcriber...
 (
-echo import os, sys
+echo import os, sys, subprocess
 echo from pathlib import Path
+echo import numpy as np
 echo.
 echo for sp in sys.path:
 echo     nv = Path^(sp^) / "nvidia"
@@ -74,6 +75,11 @@ echo         for dll_dir in nv.glob^("*/bin"^):
 echo             os.add_dll_directory^(str^(dll_dir^)^)
 echo.
 echo from faster_whisper import WhisperModel
+echo.
+echo def decode_audio^(path^):
+echo     cmd = ["ffmpeg", "-nostdin", "-threads", "0", "-i", str^(path^), "-f", "s16le", "-ac", "1", "-acodec", "pcm_s16le", "-ar", "16000", "-"]
+echo     out = subprocess.check_output^(cmd, stderr=subprocess.DEVNULL^)
+echo     return np.frombuffer^(out, np.int16^).astype^(np.float32^) / 32768.0
 echo.
 echo def load_model^(^):
 echo     try:
@@ -95,7 +101,7 @@ echo         if txt_path.exists^(^):
 echo             print^(f"[SKIP] {txt_path.name}"^)
 echo             continue
 echo         print^(f"[TRANSCRIBING] {category}/{video.name}"^)
-echo         segments, info = model.transcribe^(str^(video^), beam_size=5, vad_filter=True^)
+echo         segments, info = model.transcribe^(decode_audio^(video^), beam_size=5, vad_filter=True^)
 echo         lines = [seg.text.strip^(^) for seg in segments if seg.text.strip^(^)]
 echo         txt_path.write_text^("\n".join^(lines^) + "\n", encoding="utf-8"^)
 echo         print^(f"[DONE] -> {txt_path}"^)
