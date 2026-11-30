@@ -1,19 +1,19 @@
 # Ruang Periksa
 
-Ruang Periksa is a bilingual clinical skills game. Click the folder on the nurses’ desk to choose a station or open the shift journal to revisit old runs. Each station shows the patient, case task, tools, findings and conversation in their own areas.
+Ruang Periksa is a bilingual clinical skills game. Click the folder on the nurses’ desk to choose a station or open the shift journal to revisit old runs. Each station places the patient beside a tabbed clinical dossier. Open Findings, History, or Checklist to see the current record. The procedure bench contains the lab steps and its stage button takes you directly to the controls.
 
 ## Update an existing copy
 
 Extract the ZIP directly into the existing repository root and replace matching files. `package.json`, `index.html`, `api/`, and `src/` should sit at the same level they did before. The archive excludes Git metadata, deployment settings, private environment files, dependencies and build output. Check the changed files, then commit and push as usual.
 
-Version 3 uses the same local save keys and database schema as version 2. Existing completed attempts keep their previous scoring rules. Keep the Vercel domain and Supabase project the same to continue using those saves. A project that already deployed both included SQL migrations needs no new migration for this update.
+Version 4 uses the same local save keys and database schema as versions 2 and 3. Existing completed attempts keep their previous scoring rules. Keep the Vercel domain and Supabase project the same to continue using those saves. A project that already deployed both included SQL migrations needs no new migration for this update.
 
 ## Play modes
 
 - **Latihan / Practice** is untimed. Open the checklist to track actions. Use the tutor to ask about the station or request a worked example.
 - **OSCE 7 menit** finishes with a practice score and a checklist. The checklist starts hidden and remains available through its toggle.
 - **Lomba 14 menit / 14-minute competition** keeps a separate findings report. The score covers recorded actions. The report stays available for reflection.
-- **Implant, IUD and APN** use a procedure workbench. Drag tools to their destination, or select a tool then activate a destination by click or keyboard. Respond to scenario cues and clinical decisions. The workbench assesses simulation decisions and workflow on a manikin.
+- **Implant, IUD and APN** use a procedure workbench. Drag tools to their destination, or select a tool then activate a destination by click or keyboard. Tap an item already in the tray to return it before confirming the setup. Respond to scenario cues and clinical decisions. The workbench assesses simulation decisions and workflow on a manikin.
 
 The shift journal records the mode, score, and whether the checklist was opened in a timed attempt. A scored review links to the action record. Use **Perlu dilatih / Needs practice** to retry a specific criterion. Cases rotate across twelve authored encounters and eight patient characters. Replay this case uses the same chart.
 

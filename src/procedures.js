@@ -1,3 +1,5 @@
+import { playCue } from './effects.js';
+
 const languageText = (language, values) => values[language === 'en' ? 1 : 0];
 const field = (entry, key, language) => (language === 'en' ? entry[key + 'En'] : '') || entry[key];
 const safe = (value = '') => String(value).replace(/[&<>"']/g, char => ({
@@ -6,13 +8,13 @@ const safe = (value = '') => String(value).replace(/[&<>"']/g, char => ({
 const label = (id, en) => [id, en];
 
 const equipment = {
-  implant: { name: label('Kit implan latihan', 'Training implant kit'), icon: 'pack' },
-  iud: { name: label('Kit IUD latihan', 'Training IUD kit'), icon: 'pack' },
-  gauze: { name: label('Kasa steril terbungkus', 'Wrapped sterile gauze'), icon: 'fold' },
-  instructions: { name: label('Petunjuk produk', 'Product instructions'), icon: 'sheet' },
-  towel: { name: label('Kain kering dan hangat', 'Warm, dry towel'), icon: 'fold' },
-  maternal: { name: label('Alat pemantauan ibu', 'Maternal monitoring kit'), icon: 'monitor' },
-  newborn: { name: label('Perlengkapan bayi', 'Newborn care kit'), icon: 'pack' },
+  implant: { name: label('Kit implan latihan', 'Training implant kit'), icon: 'package' },
+  iud: { name: label('Kit IUD latihan', 'Training IUD kit'), icon: 'package' },
+  gauze: { name: label('Kasa steril terbungkus', 'Wrapped sterile gauze'), icon: 'bandage' },
+  instructions: { name: label('Petunjuk produk', 'Product instructions'), icon: 'file-text' },
+  towel: { name: label('Kain kering dan hangat', 'Warm, dry towel'), icon: 'bandage' },
+  maternal: { name: label('Alat pemantauan ibu', 'Maternal monitoring kit'), icon: 'heart-pulse' },
+  newborn: { name: label('Perlengkapan bayi', 'Newborn care kit'), icon: 'baby' },
 };
 
 const zones = {
@@ -153,6 +155,14 @@ function unmetRequirements(attempt, row) {
     && (attempt.mode !== 'drill' || attempt.target?.includes(id)));
 }
 
+function requirementNote(rows, required) {
+  const steps = required.map(id => rows.find(row => row.id === id)).filter(Boolean);
+  return label(
+    'Selesaikan dahulu ' + steps.map(row => field(row, 'label', 'id')).join(' · ') + '.',
+    'Complete ' + steps.map(row => field(row, 'label', 'en')).join(' · ') + ' first.',
+  );
+}
+
 const reply = (state, note, { attention = false, actionId, patientLine } = {}) => ({
   workbench: { ...state, note, attention },
   actionId,
@@ -201,20 +211,11 @@ export function updateProcedureWorkbench(entry, attempt, command, value, dragged
     const row = rows.find(action => action.id === value);
     if (!row || attempt.done?.[row.id]) return null;
     const required = unmetRequirements(attempt, row);
-    if (required.length) {
-      const steps = [[], []];
-      for (const id of required) {
-        const prior = rows.find(action => action.id === id);
-        if (prior) { steps[0].push(prior.label); steps[1].push(prior.labelEn || prior.label); }
-      }
-      return reply(state, label('Selesaikan dahulu ' + steps[0].join(' · ') + '.', 'Complete ' + steps[1].join(' · ') + ' first.'), { attention: true });
-    }
+    if (required.length) return reply(state, requirementNote(rows, required), { attention: true });
+    const phase = groups.find(group => group.actions.includes(row)).id;
     const task = stationActivities(entry)[row.id];
-    if (task) {
-      const phase = groups.find(group => group.actions.includes(row)).id;
-      return reply({ ...state, phase, step: row.id, selected: '' }, null);
-    }
-    return credit(state, row);
+    if (task) return reply({ ...state, phase, step: row.id, selected: '' }, null);
+    return credit({ ...state, phase }, row);
   }
   const row = rows.find(action => action.id === state.step);
   const task = stationActivities(entry)[state.step];
@@ -235,6 +236,14 @@ export function updateProcedureWorkbench(entry, attempt, command, value, dragged
   if (command === 'tool') {
     if (!task.tools.includes(value) || placed[value]) return null;
     return reply({ ...state, selected: state.selected === value ? '' : value }, null);
+  }
+  if (command === 'remove') {
+    if (!Object.hasOwn(placed, value)) return null;
+    const { [value]: previousZone, ...remaining } = placed;
+    return reply({
+      ...trace(state, 'removed', value, previousZone), selected: value,
+      placed: { ...state.placed, [row.id]: remaining },
+    }, label('Alat dikembalikan. Pilih tempat untuk memasangnya kembali.', 'Tool returned. Choose a destination to place it again.'));
   }
   if (command === 'place') {
     const tool = draggedTool || state.selected;
@@ -265,37 +274,40 @@ function toolName(tool, language) {
   return safe(languageText(language, equipment[tool].name));
 }
 
-function icon(tool) {
-  return `<span class="wb-tool-icon wb-icon-${equipment[tool].icon}" aria-hidden="true"></span>`;
-}
-
-function renderTray(task, placed, state, language) {
+function renderTray(task, placed, state, language, icon) {
   const zoneIds = [...new Set(Object.values(task.goals))];
   const tools = task.tools.filter(tool => !placed[tool]);
   const complete = trayReady(task.goals, placed);
   return `<p class="wb-cue">${safe(languageText(language, task.cue))}</p>
-    <div class="wb-tools" aria-label="${languageText(language, label('Alat', 'Tools'))}">
-      ${tools.map(tool => control('tool', tool, icon(tool) + `<span>${toolName(tool, language)}</span>`,
+    <div class="wb-tools" role="group" aria-label="${languageText(language, label('Alat', 'Tools'))}">
+      ${tools.map(tool => control('tool', tool, icon(equipment[tool].icon) + `<span>${toolName(tool, language)}</span>`,
         `class="wb-tool" draggable="true" aria-pressed="${state.selected === tool}"`)).join('')}
     </div>
-    <div class="wb-zones" aria-label="${languageText(language, label('Tempat alat', 'Equipment areas'))}">
+    <div class="wb-zones" role="group" aria-label="${languageText(language, label('Tempat alat', 'Equipment areas'))}">
       ${zoneIds.map(zone => {
         const contents = Object.keys(placed).filter(tool => placed[tool] === zone);
-        const list = contents.map(tool => `<span class="wb-placed">${icon(tool)}${toolName(tool, language)}</span>`).join('');
         const title = languageText(language, zones[zone]);
-        return control('place', zone, `<strong>${safe(title)}</strong>${list}`, `class="wb-zone" data-drop-zone="${zone}"`);
+        const list = contents.map(tool => {
+          const remove = languageText(language, label('Kembalikan', 'Remove')) + ' ' + languageText(language, equipment[tool].name);
+          return control('remove', tool, `${icon(equipment[tool].icon)}<span>${toolName(tool, language)}</span>${icon('minus')}`,
+            `class="wb-placed" aria-label="${safe(remove)}" title="${safe(remove)}"`);
+        }).join('');
+        return `<div class="wb-zone" data-drop-zone="${zone}">
+          ${control('place', zone, `${icon('archive')}<strong>${safe(title)}</strong>`, 'class="wb-zone-target"')}
+          ${list}
+        </div>`;
       }).join('')}
     </div>
-    ${control('complete', '', safe(languageText(language, task.complete)), `class="wb-primary" ${complete ? '' : 'disabled'}`)}`;
+    ${control('complete', '', icon('check') + safe(languageText(language, task.complete)), `class="wb-primary" ${complete ? '' : 'disabled'}`)}`;
 }
 
-function renderActivity(entry, row, state, language) {
+function renderActivity(entry, row, state, language, icon) {
   const task = stationActivities(entry)[row.id];
   const choiceList = task.kind === 'pause' ? pauseChoices[state.pause] || pauseChoices[''] : task.choices;
   return `<div class="wb-activity">
-    ${control('back', '', `← ${languageText(language, label('Kembali ke langkah', 'Back to steps'))}`, 'class="wb-back"')}
+    ${control('back', '', icon('arrow-left') + languageText(language, label('Kembali ke langkah', 'Back to steps')), 'class="wb-back"')}
     <h3>${safe(field(row, 'label', language))}</h3>
-    ${task.kind === 'tray' ? renderTray(task, state.placed[row.id] || {}, state, language) : `
+    ${task.kind === 'tray' ? renderTray(task, state.placed[row.id] || {}, state, language, icon) : `
       <p class="wb-cue">${safe(languageText(language, task.kind === 'pause' && state.pause ? pauseLines[state.pause] : task.cue))}</p>
       <div class="wb-decisions">
         ${choiceList.map(choice => control('choice', choice.id, safe(languageText(language, choice.text)), 'class="wb-choice"')).join('')}
@@ -303,7 +315,18 @@ function renderActivity(entry, row, state, language) {
   </div>`;
 }
 
-export function renderProcedureWorkbench(entry, attempt, language = 'id') {
+function renderStep(row, attempt, rows, language, icon) {
+  const title = safe(field(row, 'label', language));
+  if (attempt.done?.[row.id]) return `<li><span class="wb-step wb-done">${icon('check')}<span>${title}</span><span class="sr-only">${languageText(language, label('Selesai', 'Complete'))}</span></span></li>`;
+  const required = unmetRequirements(attempt, row);
+  const note = required.length ? languageText(language, requirementNote(rows, required)) : '';
+  const locked = note ? ' wb-locked' : '';
+  const trigger = control('step', row.id, `${icon(locked ? 'lock-keyhole' : 'chevron-right')}<span>${title}</span>`,
+    `class="wb-step${locked}" ${note ? `aria-describedby="wb-required-${safe(row.id)}"` : ''}`);
+  return `<li>${trigger}${note ? `<small class="wb-lock-hint" id="wb-required-${safe(row.id)}">${safe(note)}</small>` : ''}</li>`;
+}
+
+export function renderProcedureWorkbench(entry, attempt, language = 'id', icon = () => '') {
   const groups = rehearsalGroups(entry, attempt);
   if (!groups.length) return '';
   const state = taskState(attempt);
@@ -313,25 +336,24 @@ export function renderProcedureWorkbench(entry, attempt, language = 'id') {
   const row = group.actions.find(action => action.id === state.step && !attempt.done?.[action.id] && stationActivities(entry)[action.id]);
   const next = groups[groups.indexOf(group) + 1];
   const readyToAdvance = next && group.actions.every(action => attempt.done?.[action.id]);
-  const nav = groups.map((phase, index) => control('phase', phase.id,
-    `<span aria-hidden="true">${index + 1}</span>${safe(field(phase, 'title', language))}`,
-    `class="wb-phase" aria-pressed="${group.id === phase.id}"`)).join('');
-  return `<div class="procedure-workbench" data-workbench>
+  const allRows = groups.flatMap(phase => phase.actions);
+  const nav = groups.map((phase, index) => {
+    const completed = phase.actions.filter(action => attempt.done?.[action.id]).length;
+    return control('phase', phase.id,
+      `<small aria-hidden="true">${index + 1}</small><span>${safe(field(phase, 'title', language))}</span><small>${completed}/${phase.actions.length}</small>`,
+      `class="wb-phase" aria-pressed="${group.id === phase.id}"`);
+  }).join('');
+  return `<section class="procedure-workbench" data-workbench data-phase="${safe(group.id)}" data-activity="${safe(row?.id || '')}" aria-labelledby="procedure-bench-title">
+    <h2 id="procedure-bench-title" class="wb-title" tabindex="-1">${languageText(language, label('Meja alat', 'Procedure bench'))}</h2>
     <nav class="wb-phases" aria-label="${languageText(language, label('Tahap prosedur', 'Procedure stages'))}">${nav}</nav>
     <div class="wb-body">
-      ${row ? renderActivity(entry, row, state, language) : `<ol class="wb-steps">${group.actions.map(action => {
-        const done = attempt.done?.[action.id];
-        return `<li>${done
-          ? `<span class="wb-step wb-done"><span aria-hidden="true">✓</span><span>${safe(field(action, 'label', language))}</span><span class="sr-only">${languageText(language, label('Selesai', 'Complete'))}</span></span>`
-          : control('step', action.id,
-            `<span aria-hidden="true">›</span><span>${safe(field(action, 'label', language))}</span>`, 'class="wb-step"')}</li>`;
-      }).join('')}</ol>
-      ${readyToAdvance ? control('phase', next.id, safe(field(next, 'title', language)) + ' →', 'class="wb-primary wb-next"') : ''}`}
+      ${row ? renderActivity(entry, row, state, language, icon) : `<ol class="wb-steps">${group.actions.map(action => renderStep(action, attempt, allRows, language, icon)).join('')}</ol>
+      ${readyToAdvance ? control('phase', next.id, safe(field(next, 'title', language)) + icon('arrow-right'), 'class="wb-primary wb-next"') : ''}`}
     </div>
-    <p class="wb-status ${state.attention ? 'wb-attention' : ''}" data-workbench-status role="status" tabindex="-1">${state.note
+    <p class="wb-status ${state.attention ? 'wb-attention' : ''}" data-workbench-status>${state.note
       ? safe(languageText(language, state.note))
       : ''}</p>
-  </div>`;
+  </section>`;
 }
 
 const workbenchBindings = new WeakMap();
@@ -344,19 +366,42 @@ export function bindProcedureWorkbench(root, entry, attempt, language, onChange)
   const binding = new AbortController();
   workbenchBindings.set(workbench, binding);
   const options = { signal: binding.signal };
-  function select(command, value, item = '') {
+  const frame = root === workbench ? root.parentElement || root : root;
+  let announcer = frame.nextElementSibling;
+  if (!announcer?.hasAttribute('data-workbench-announcer')) {
+    announcer = frame.ownerDocument.createElement('span');
+    announcer.className = 'sr-only';
+    announcer.setAttribute('data-workbench-announcer', '');
+    announcer.setAttribute('role', 'status');
+    frame.after(announcer);
+  }
+  function select(command, value, item = '', keyboard = false) {
     const outcome = updateProcedureWorkbench(entry, attempt, command, value, item);
     if (!outcome) return;
+    const blocked = outcome.workbench.attention && !outcome.patientLine;
+    const nextPhase = outcome.workbench.phase || workbench.dataset.phase;
+    const transitioning = nextPhase !== workbench.dataset.phase || outcome.workbench.step !== workbench.dataset.activity;
+    const scroll = transitioning ? 0 : workbench.querySelector('.wb-body')?.scrollTop || 0;
     onChange({
       ...outcome,
       patientLine: outcome.patientLine ? languageText(language, outcome.patientLine) : undefined,
-      focus: { command, value },
+      focus: { command, value, keyboard, scroll },
     });
+    announcer.textContent = outcome.workbench.note ? languageText(language, outcome.workbench.note) : '';
+    if (blocked) void playCue('paper');
+    const next = frame.querySelector('[data-workbench]') || workbench;
+    if (next.dataset.phase !== workbench.dataset.phase || next.dataset.activity !== workbench.dataset.activity) {
+      next.querySelector('.wb-body')?.classList.add('wb-entered');
+    }
   }
   workbench.addEventListener('click', event => {
     const button = event.target.closest('[data-workbench-command]');
-    if (!button) return;
-    select(button.dataset.workbenchCommand, button.dataset.workbenchValue);
+    if (button) {
+      select(button.dataset.workbenchCommand, button.dataset.workbenchValue, '', event.detail === 0);
+      return;
+    }
+    const zone = event.target.closest('[data-drop-zone]');
+    if (zone) select('place', zone.dataset.dropZone);
   }, options);
   workbench.addEventListener('dragstart', event => {
     const tool = event.target.closest('[data-workbench-command="tool"]');
@@ -383,10 +428,14 @@ export function bindProcedureWorkbench(root, entry, attempt, language, onChange)
 
 export function focusProcedureWorkbench(root, target) {
   if (!root || !target) return;
+  const body = root.querySelector('.wb-body');
+  if (body) body.scrollTop = target.scroll ?? 0;
   const controls = [...root.querySelectorAll('[data-workbench-command]:not(:disabled)')];
   const matching = controls.find(control => control.dataset.workbenchCommand === target.command
     && control.dataset.workbenchValue === target.value);
-  const nextByTask = target.command === 'tool' && matching?.getAttribute('aria-pressed') === 'true'
+  const nextByTask = target.command === 'remove'
+    ? controls.find(control => control.dataset.workbenchCommand === 'tool' && control.dataset.workbenchValue === target.value)
+    : target.keyboard && target.command === 'tool' && matching?.getAttribute('aria-pressed') === 'true'
     ? controls.find(control => control.dataset.workbenchCommand === 'place')
     : target.command === 'place' && !root.querySelector('.wb-attention')
       ? controls.find(control => control.dataset.workbenchCommand === 'complete')
@@ -395,5 +444,5 @@ export function focusProcedureWorkbench(root, target) {
   const useful = controls.find(control => ['tool', 'complete', 'choice', 'step', 'back'].includes(control.dataset.workbenchCommand));
   const openedActivity = target.command === 'step' && !matching
     && controls.find(control => ['tool', 'choice'].includes(control.dataset.workbenchCommand));
-  (nextByTask || matching || openedActivity || useful || controls[0])?.focus();
+  (nextByTask || matching || openedActivity || useful || controls[0])?.focus({ preventScroll: !target.keyboard });
 }

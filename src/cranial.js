@@ -295,7 +295,7 @@ export const groups = [
       action('tongue-look', 'Amati lidah sebelum digerakkan', 'Pasien membuka mulut dan melemaskan lidah.',
         'Tidak tampak atrofi atau fasikulasi pada lidah dalam simulasi.',
         'Penampilan lidah saat istirahat membantu menilai perubahan otot yang tidak tampak saat lidah bergerak.',
-        'Amati permukaan lidah dan bandingkan ukuran kedua sisinya.'),
+        'Amati permukaan lidah dan bandingkan ukuran kedua sisinya.', 'tongue'),
       action('tongue-out', 'Minta pasien menjulurkan lidah', 'Pasien menjulurkan lidah sesuai instruksi.',
         'Lidah terjulur di garis tengah.',
         'Deviasi saat lidah dijulurkan dapat mengarahkan pemeriksaan fungsi motorik CN XII.',
@@ -303,7 +303,7 @@ export const groups = [
       action('tongue-strength', 'Bandingkan kekuatan lidah', 'Pasien mendorong pipi dari dalam pada kedua sisi.',
         'Dorongan lidah kanan-kiri seimbang pada simulasi.',
         'Perbandingan ini dapat mengungkap kelemahan yang kurang terlihat pada inspeksi.',
-        'Minta pasien mendorong bagian dalam pipi dengan lidah lalu bandingkan kedua sisi.'),
+        'Minta pasien mendorong bagian dalam pipi dengan lidah lalu bandingkan kedua sisi.', 'tongue'),
     ],
   },
   {

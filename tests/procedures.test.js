@@ -83,3 +83,34 @@ test('A focused retry works with legacy saved state and does not repeat unrelate
   equal(act('choice', 'visual').actionId, undefined);
   equal(act('choice', 'palpate').actionId, 'verify-placement');
 });
+
+test('Returning a placed tool clears tray readiness until it is placed again', () => {
+  const { act, attempt, entry } = rehearsal('implant');
+  act('step', 'select-equipment');
+  act('place', 'prep', 'implant');
+  act('place', 'prep', 'gauze');
+  act('place', 'docs', 'instructions');
+  match(renderProcedureWorkbench(entry, attempt, 'en'), /aria-label="Remove Training implant kit"/);
+  equal(act('remove', 'constructor'), null);
+  equal(act('remove', 'implant').actionId, undefined);
+  equal(act('complete', ''), null);
+  deepEqual(attempt.workbench.placed['select-equipment'], { gauze: 'prep', instructions: 'docs' });
+  act('place', 'prep');
+  equal(act('complete', '').actionId, 'select-equipment');
+});
+
+test('Locked actions expose their prerequisites before activation, while phase completion stays on its page', () => {
+  const { act, attempt, entry } = rehearsal('iud');
+  act('phase', 'closing');
+  const locked = renderProcedureWorkbench(entry, attempt, 'en', name => `<svg data-icon="${name}"></svg>`);
+  match(locked, /aria-describedby="wb-required-aftercare"/);
+  match(locked, /data-icon="lock-keyhole"/);
+  match(locked, /Complete Check comfort after the demonstration first./);
+
+  const initial = rehearsal('implant');
+  for (const row of initial.entry.groups[0].actions) initial.act('step', row.id);
+  equal(initial.attempt.workbench.phase, 'setup');
+  const completed = renderProcedureWorkbench(initial.entry, initial.attempt, 'en');
+  match(completed, /data-phase="setup"/);
+  match(completed, /wb-primary wb-next/);
+});

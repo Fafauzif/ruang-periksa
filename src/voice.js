@@ -1,4 +1,4 @@
-const maxRecordingMs = 20_000;
+export const maxRecordingMs = 20_000;
 const maxAudioBytes = 512 * 1024;
 const recordingTypes = [
   'audio/webm;codecs=opus', 'audio/webm',

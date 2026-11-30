@@ -1,5 +1,7 @@
-import '@fontsource-variable/newsreader';
-import '@fontsource-variable/ibm-plex-sans';
+import '@fontsource-variable/fraunces/full.css';
+import '@fontsource-variable/plus-jakarta-sans';
+import '@fontsource/ibm-plex-mono/latin-400.css';
+import '@fontsource/ibm-plex-mono/latin-600.css';
 import './styles.css';
 import { cases, caseById } from './cases.js';
 import { encounterById, pickEncounter } from './variants.js';
@@ -8,8 +10,11 @@ import { renderProcedureWorkbench, bindProcedureWorkbench, focusProcedureWorkben
 import './procedures.css';
 import { coachLocally, askCoach, coachPrompts } from './coaching.js';
 import './station.css';
+import './surfaces.css';
+import { renderPicker, renderTicket, renderLogbook, renderSettings, renderDebrief, stationObjective } from './surfaces.js';
+import { recordedFindings, cranialPlate, artImage, updateArt } from './station-view.js';
 import { models, maxPatientText, patientLanguage, resolveLocal, sendPatient } from './patient.js';
-import { createVoiceRecorder, canRecordVoice } from './voice.js';
+import { createVoiceRecorder, canRecordVoice, maxRecordingMs } from './voice.js';
 import { setSound, playCue, animateLine, animateScene, setReducedMotion } from './effects.js';
 import {
   loadLocal, saveLocal, mergeAttempts, isCloudConfigured, setupCloud,
@@ -24,7 +29,7 @@ const ui = {
   en: { clinic:'Ruang Periksa', start:'Open patient files', book:'Shift journal', settings:'Settings', resume:'Continue', exam:'OSCE simulation', practice:'Practice', drill:'Retry practice', chief:'Chief complaint', task:'Station task', tray:'Examine', back:'Back', log:'Dialogue history', ask:'Ask the patient a question…', send:'Send', finish:'End station', ideas:'Question ideas', phrases:'Opening phrases', findings:'Findings', ready:'The patient is waiting for your question.', bedside:'Examination room', saved:'Saved on this device', synced:'Synced', saving:'Syncing…', noTime:'Untimed', report:'Practice checklist' },
 };
 const escape = (value = '') => String(value).replace(/[&<>"']/g,char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-const icons = import.meta.glob(['/node_modules/lucide-static/icons/{door-open,book-open,settings,arrow-right,arrow-left,clipboard,clock,mic,send,stethoscope,ear,history,chevron-right,chevron-down,x,check,folder-open,pause,volume-2,cloud,flask-conical,notebook-pen,repeat-2,headphones,scan-eye,square,circle-help}.svg'], {eager:true,query:'?raw',import:'default'});
+const icons = import.meta.glob(['/node_modules/lucide-static/icons/{door-open,book-open,settings,arrow-right,arrow-left,clipboard,clock,mic,send,stethoscope,ear,history,chevron-right,chevron-down,x,check,folder-open,pause,volume-2,cloud,flask-conical,notebook-pen,repeat-2,headphones,scan-eye,square,circle-help,lock-keyhole,package,bandage,file-text,heart-pulse,baby,archive,minus,folder,panel-top,timer,loader-circle,mic-off,triangle-alert,folder-closed}.svg'], {eager:true,query:'?raw',import:'default'});
 function icon(name) {
   return (icons[`/node_modules/lucide-static/icons/${name}.svg`] || '').replace('<svg','<svg aria-hidden="true" focusable="false"');
 }
@@ -39,6 +44,10 @@ let section = '';
 let hint = '';
 let arm = '';
 let filter = 'all';
+let journalFilter = 'all';
+let dossierTab = 'findings';
+let reportDraft = '';
+let voiceStarted = 0;
 let dialogReturn;
 let coachAbort;
 let tutorBusy = false;
@@ -68,6 +77,12 @@ const timed = () => Boolean(attempt && stationDuration(attempt.mode));
 const all = data => data.groups.flatMap(g => g.actions);
 const recordCase = item => encounterById.get(item.caseId || 'cranial') || caseById.get('cranial');
 const displayDate = t => new Date(t).toLocaleString(prefs.language === 'en' ? 'en-GB' : 'id-ID', {dateStyle:'medium',timeStyle:'short'});
+const viewUI = {L,field,labels,btn,icon,escape,modeName,displayDate};
+const dossierTabs = () => [
+  ['findings',labels().findings],
+  ['history',L('Riwayat','History')],
+  ['checklist',chosen.kind === 'procedure' ? L('Tugas','Task') : 'Checklist'],
+];
 
 function readPrefs() {
   try {
@@ -90,7 +105,7 @@ function home() {
   const active = attempts.find(row => !row.endedAt);
   return `<main id="game" class="lobby desk" tabindex="-1">
     <div class="desk-frame">
-      <img class="desk-art" src="/art/nurses-station.webp" alt="" fetchpriority="high">
+      ${artImage('nurses-station','class="desk-art" fetchpriority="high"')}
       <button class="desk-object desk-files" data-act="files"><i></i><span>${icon('folder-open')}${L('Pilih stasiun','Choose a station')}</span></button>
       <button class="desk-object desk-book" data-act="journal"><i></i><span>${icon('book-open')}${labels().book}</span></button>
       ${active ? `<button class="desk-object desk-door" data-act="continue" data-id="${escape(active.id)}"><i></i><span>${icon('door-open')}${labels().resume}</span></button>` : ''}
@@ -111,7 +126,7 @@ function showDialog(title,content,style='') {
   const previous = overlay.querySelector('dialog[open]');
   if (!previous) dialogReturn = document.activeElement;
   overlay.innerHTML = `<dialog class="dialog ${style}" aria-labelledby="dialog-title">
-     <div class="dialog-head"><h2 id="dialog-title">${escape(title)}</h2><button class="icon-control" data-act="close" aria-label="${L('Tutup','Close')}">${icon('x')}</button></div>
+     <div class="dialog-head"><h2 id="dialog-title" tabindex="-1" autofocus>${escape(title)}</h2><button class="icon-control" data-act="close" aria-label="${L('Tutup','Close')}">${icon('x')}</button></div>
      <div class="dialog-content">${content}</div></dialog>`;
   const dialog = overlay.firstElementChild;
   let outsidePress = false;
@@ -126,6 +141,7 @@ function showDialog(title,content,style='') {
   });
   dialog.addEventListener('cancel',event => {event.preventDefault();closeDialog();});
   dialog.showModal();
+  dialog.querySelector('#dialog-title').focus({preventScroll:true});
   animateScene(dialog,'tray');
 }
 function closeDialog() {
@@ -143,33 +159,15 @@ function closeDialog() {
   dialogReturn=undefined;
 }
 function files() {
-  showDialog(L('Berkas pasien','Patient files'),`<div class="file-stack">${cases.map(entry => `<button class="case-file" data-act="brief" data-id="${entry.id}">
-    <span class="case-icon">${icon(entry.kind === 'procedure' ? 'flask-conical' : 'clipboard')}</span>
-    <span><strong>${escape(field(entry,'title'))}</strong><small>${entry.kind === 'exam'
-      ? escape(entry.id === 'motor-reflex' ? L('Tonus, kekuatan dan refleks','Tone, power and reflexes') : L('Pemeriksaan saraf kranialis','Cranial nerve examination'))
-      : L('Skenario keterampilan dengan maneken','Manikin skills scenario')}</small></span>
-    <span class="file-kind">${entry.kind === 'exam' ? 'OSCE' : L('Keterampilan','Skills lab')}</span>${icon('chevron-right')}
-  </button>`).join('')}</div>`,'case-dialog');
+  showDialog(L('Berkas pasien','Patient files'),renderPicker(viewUI,{cases,attempts,recordCase}),'case-dialog picker-dialog');
 }
 function brief(entry, replay = false) {
   const encounter = replay ? entry : pickEncounter(entry.stationId || entry.id, attempts) || entry;
-  showDialog(field(encounter,'title'),`
-    <div class="case-brief"><span>${labels().chief}</span><strong>${escape(field(encounter,'complaint'))}</strong></div>
-    <p class="case-task"><strong>${labels().task}</strong><br>${escape(field(encounter,'brief'))}</p>
-    <p class="secondary-copy">${encounter.kind === 'exam'
-      ? L('Latihan tanpa batas waktu. OSCE preklinik 7 menit. Simulasi lomba 14 menit dengan laporan temuan.','Untimed practice, a 7-minute preclinical OSCE, and a 14-minute competition simulation with a findings report.')
-      : L('Pilih alat, kerjakan skenario dan tinjau hasil. Gunakan maneken untuk latihan keterampilan.','Select equipment, work through the scenario, and review your results. Use a manikin for skills practice.')}</p>
-    <div class="dialog-actions">
-      ${btn(labels().practice,'start','book-open',`class="paper-control" data-mode="practice" data-id="${escape(encounter.id)}"`)}
-      ${encounter.kind === 'exam' ? btn(L('OSCE 7 menit','7-minute OSCE'),'start','clock',`class="gold" data-mode="exam" data-id="${escape(encounter.id)}"`) + btn(L('Lomba 14 menit','14-minute competition'),'start','clock',`class="paper-control" data-mode="competition" data-id="${escape(encounter.id)}"`) : ''}
-    </div>`,'case-dialog');
+  showDialog(field(encounter,'title'),renderTicket(viewUI,encounter),'case-dialog ticket-dialog');
 }
 function sceneArt() {
-  if (chosen.kind === 'procedure') return '/art/skills-lab.webp';
-  if (stationId() !== 'cranial' || chosen.sprite) return '/art/exam-room.webp';
-  const override = {'close-eyes':'closed','puff-cheeks':'cheeks','face-touch':'closed','tongue-out':'tongue',acuity:'acuity'};
-  const pose = override[attempt.reaction?.action] || attempt.reaction?.pose;
-  return ['/art/', ['smile','eyes','brows','acuity','cheeks','closed','hearing','tongue'].includes(pose) ? pose : 'room','.webp'].join('');
+  if (chosen.kind === 'procedure') return 'skills-lab';
+  return stationId() === 'cranial' && !chosen.sprite ? 'room' : 'exam-room';
 }
 function motorPose() {
   const pose = attempt.reaction?.pose;
@@ -179,87 +177,166 @@ function motorPose() {
 }
 function patientSprite() {
   if (stationId() === 'cranial' && !chosen.sprite) return '';
-  if (chosen.id === 'motor-reflex') return `/art/mira-${motorPose()}.webp`;
+  if (chosen.id === 'motor-reflex') return `mira-${motorPose()}`;
   if (chosen.sprite === 'nisa') {
-    if (attempt.workbench?.pause === 'requested') return '/art/nisa-pause.webp';
-    if (['stopped','ready'].includes(attempt.workbench?.pause)) return '/art/nisa-reassured.webp';
+    if (attempt.workbench?.pause === 'requested') return 'nisa-pause';
+    if (['stopped','ready'].includes(attempt.workbench?.pause)) return 'nisa-reassured';
   }
-  return chosen.sprite ? `/art/${chosen.sprite}.webp` : '';
+  return chosen.sprite || '';
 }
 function game() {
   const procedure = chosen.kind === 'procedure';
-  return `<main id="game" class="encounter station ${procedure ? 'lab' : ''}" tabindex="-1">
-    <header class="hud station-hud">
+  const plate = cranialPlate(stationId(),attempt.reaction);
+  const sprite = patientSprite();
+  return `<main id="game" class="station ${procedure ? 'lab' : ''}" tabindex="-1">
+    <header class="station-hud">
       ${btn(L('Ruang jaga','Nurses’ desk'),'home','arrow-left','class="quiet"')}
-      <div class="station-title"><strong>${escape(field(chosen,'title'))}</strong><span>${escape(modeName(attempt.mode))}</span></div>
+      <div class="station-title"><h1>${escape(field(chosen,'title'))}</h1><div><span>${escape(modeName(attempt.mode))}</span><span class="save-status" id="save-status" role="status"></span></div></div>
       <div class="hud-end">
         ${timed() ? `<div class="timer" id="timer" role="timer" aria-label="${L('Sisa waktu','Time remaining')}">${icon('clock')}<span></span></div>` : `<span class="untimed">${labels().noTime}</span>`}
-        ${btn(labels().finish,'finish',null,'class="quiet end-control"')}<button data-act="settings" class="icon-control hud-settings" aria-label="${labels().settings}">${icon('settings')}</button>
+        ${btn(labels().finish,'finish',null,'class="gold end-control"')}
+        <button type="button" data-act="settings" class="icon-control hud-settings" aria-label="${labels().settings}">${icon('settings')}</button>
       </div>
     </header>
     <div class="station-body">
-      <aside class="station-side">
-        <div class="clipboard">
-          <div class="clipboard-head"><h2>${L('Lembar stasiun','Station sheet')}</h2></div>
-          ${btn(attempt.checklistVisible ? L('Sembunyikan checklist','Hide checklist') : L('Tampilkan checklist','Show checklist'),'checklist','clipboard',`class="clipboard-toggle paper-control" aria-pressed="${Boolean(attempt.checklistVisible)}"`)}
-          <div id="station-checklist"></div>
-        </div>
-        ${btn(labels().findings,'findings','notebook-pen','class="station-ledger quiet"')}
-        ${btn(labels().log,'backlog','history','class="station-ledger quiet"')}
-        ${attempt.mode === 'competition' ? btn(L('Laporan temuan','Findings report'),'report','clipboard','class="station-ledger quiet"') : ''}
-        ${!timed() ? btn(L('Tanya pembimbing','Ask the tutor'),'tutor','circle-help','class="station-ledger quiet"') : ''}
-      </aside>
       <div class="station-center">
-        <div class="station-stage">
-          <div class="view" aria-hidden="true"><img id="scene-art" src="${sceneArt()}" alt="" fetchpriority="high">
-            ${patientSprite() ? `<img id="patient-sprite" class="sprite ${chosen.id === 'motor-reflex' ? 'mira' : 'cast-sprite'}" src="${patientSprite()}" alt="">` : ''}
-            ${procedure ? `<div class="lab-kit"><img src="/art/kit-${stationId()}.webp" alt=""></div>` : ''}
+        <div class="stage-frame">
+          <div class="station-stage">
+            <div class="view" aria-hidden="true">
+              ${artImage(sceneArt(),'id="scene-art" fetchpriority="high"','exam-room')}
+              ${sprite ? artImage(sprite,`id="patient-sprite" class="sprite ${chosen.id === 'motor-reflex' ? 'mira' : 'cast-sprite'}"`,chosen.id === 'motor-reflex' ? 'mira-neutral' : chosen.sprite) : ''}
+              ${procedure ? `<div class="lab-kit">${artImage('kit-'+stationId())}</div>` : ''}
+            </div>
+            <div class="stage-ident"><span>${escape(chosen.name)}</span><small>${procedure ? L('Lab Keterampilan','Skills lab') : L('Poli Saraf','Neurology clinic')}</small></div>
+            <figure id="exam-plate" class="exam-plate" ${plate ? '' : 'hidden'}>
+              ${artImage(plate || '', 'id="plate-art" decoding="async"')}
+              <figcaption>${L('Ilustrasi pemeriksaan','Examination illustration')}</figcaption>
+            </figure>
+            <div id="observed" class="observed" role="status" hidden><strong>${labels().findings}</strong><span></span></div>
+            <div class="stage-control">${procedure
+              ? btn(L('Meja alat','Procedure bench'),'bench','archive','class="gold" aria-controls="procedure-workbench"')
+              : btn(labels().tray,'tray','stethoscope','class="gold" aria-expanded="false" aria-controls="tray"')}</div>
           </div>
-          <div class="stage-ident"><span>${escape(chosen.name)}</span><small>${escape(procedure ? L('Lab keterampilan','Skills lab') : L('Poli saraf','Neurology clinic'))}</small></div>
-          <div id="observed" class="observed" role="status" hidden></div>
-          ${procedure ? '' : `<div class="stage-control">${btn(labels().tray,'tray','stethoscope','class="gold" aria-expanded="false" aria-controls="tray"')}</div>
-            <aside id="tray" class="tray" aria-label="${labels().tray}" hidden></aside>`}
+          ${procedure ? '' : `<aside id="tray" class="tray paper" aria-label="${labels().tray}" hidden></aside>`}
         </div>
-        <section class="instruction-chart">
-          <div><strong>${labels().chief}</strong><p>${escape(field(chosen,'complaint'))}</p></div>
-          <div><strong>${labels().task}</strong><p>${escape(field(chosen,'brief'))}</p></div>
-        </section>
-        <section class="dialogue" aria-label="${L('Percakapan','Conversation')}">
-          <div class="dialogue-top"><strong id="speaker">${escape(chosen.name)}</strong><span id="save-status" role="status"></span></div>
+        <section class="dialogue paper" aria-label="${L('Percakapan','Conversation')}">
+          <div class="dialogue-top"><strong id="speaker">${escape(chosen.name)}</strong></div>
           <p id="patient-line" aria-live="polite" aria-atomic="true"></p>
           <form id="chat">
             ${btn(timed() ? labels().phrases : labels().ideas,'ideas','circle-help','type="button" class="chat-ideas paper-control" aria-controls="ideas" aria-expanded="false"')}
             <label class="sr-only" for="utterance">${L('Pertanyaan untuk pasien','Question for patient')}</label>
             <input id="utterance" name="utterance" maxlength="${maxPatientText}" placeholder="${labels().ask}" autocomplete="off">
-            <button type="button" id="mic" class="icon-control" data-act="mic" aria-label="${L('Rekam pertanyaan','Record question')}">${icon('mic')}</button>
+            <span class="mic-wrap"><button type="button" id="mic" class="icon-control" data-act="mic" aria-label="${L('Rekam pertanyaan','Record question')}" aria-describedby="mic-description">${icon('mic')}</button></span>
             <button class="gold send" aria-label="${labels().send}">${icon('send')} <span>${labels().send}</span></button>
-          </form><div id="ideas" hidden></div><p class="input-status" id="input-status" role="status"></p>
+          </form>
+          <span id="mic-description" class="sr-only"></span>
+          <div class="mic-readout" aria-hidden="true" hidden><span>${L('Merekam','Recording')}</span><progress max="${maxRecordingMs}" value="0"></progress><output class="numerals"></output></div>
+          <div id="ideas" hidden></div><p class="input-status" id="input-status" role="status"></p>
         </section>
       </div>
       ${procedure ? '<div id="procedure-workbench" class="station-workbench"></div>' : ''}
+      <aside id="dossier" class="station-side" aria-label="${L('Berkas klinis','Clinical dossier')}">
+        <div class="dossier paper">
+          <h2>${L('Berkas klinis','Clinical dossier')}</h2>
+          <details class="station-task"><summary>${labels().task}${icon('chevron-down')}</summary><p>${escape(stationObjective(L,chosen))}</p></details>
+          <div role="tablist" class="dossier-tabs" aria-label="${L('Isi berkas','Dossier sections')}">
+            ${dossierTabs().map(([id,label]) => `<button type="button" role="tab" class="dossier-tab" id="tab-${id}" data-act="dossier-tab" data-id="${id}" aria-controls="dossier-${id}">${label}${id === 'findings' ? ' <span class="dossier-count"></span>' : ''}</button>`).join('')}
+          </div>
+          <div id="dossier-findings" class="dossier-panel" role="tabpanel" aria-labelledby="tab-findings" tabindex="0"></div>
+          <div id="dossier-history" class="dossier-panel" role="tabpanel" aria-labelledby="tab-history" tabindex="0"></div>
+          <div id="dossier-checklist" class="dossier-panel" role="tabpanel" aria-labelledby="tab-checklist" tabindex="0">
+            ${procedure ? `<p>${L('Ikuti tahapan latihan dan siapkan peralatan di meja alat.','Follow the rehearsal steps and prepare equipment at the procedure bench.')}</p>` :
+              `${btn(L('Tampilkan checklist','Show checklist'),'checklist','clipboard','class="clipboard-toggle paper-control" aria-controls="station-checklist"')}<div id="station-checklist"></div>`}
+            <div class="dossier-links">
+              ${procedure ? btn(L('Buka meja alat','Open procedure bench'),'bench','archive','class="paper-control"') : ''}
+              ${attempt.mode === 'competition' ? btn(L('Laporan temuan','Findings report'),'report','clipboard','class="paper-control" aria-controls="dossier-report" aria-expanded="false"') : ''}
+              ${!timed() ? btn(L('Tanya pembimbing','Ask the tutor'),'tutor','circle-help','class="paper-control" aria-controls="dossier-tutor" aria-expanded="false"') : ''}
+            </div>
+            ${attempt.mode === 'competition' ? `<form id="dossier-report" class="dossier-report" hidden>
+              <label class="report-label" for="dossier-report-field">${L('Laporan temuan','Findings report')}</label>
+              <textarea class="report-field" id="dossier-report-field" name="report" rows="4" maxlength="1800">${escape(reportDraft)}</textarea>
+              <button class="paper-control">${L('Simpan laporan','Save report')}</button><p id="dossier-report-status" role="status"></p>
+            </form>` : ''}
+            ${!timed() ? '<section id="dossier-tutor" hidden></section>' : ''}
+          </div>
+        </div>
+      </aside>
     </div>
   </main>`;
 }
-function renderChecklist() {
-  const el = document.querySelector('#station-checklist');
+function renderChecklist(result = assessAttempt(chosen,attempt)) {
+  const el = app.querySelector('#station-checklist');
   if (!el) return;
   const control = app.querySelector('[data-act="checklist"]');
   const visible = Boolean(attempt.checklistVisible);
-  control.setAttribute('aria-pressed',String(visible));
+  control.setAttribute('aria-expanded',String(visible));
   control.querySelector('span').textContent = visible ? L('Sembunyikan checklist','Hide checklist') : L('Tampilkan checklist','Show checklist');
   if (!visible) {
-    el.innerHTML = `<p class="clipboard-note">${L('Checklist tersedia di akhir stasiun.','Review your checklist after the station.')}</p>`;
+    el.innerHTML = `<p class="clipboard-note">${timed() ? L('Membuka checklist akan dicatat di hasil.','Opening the checklist will be noted in your results.')
+      : L('Tampilkan checklist untuk melihat progres tindakan.','Show the checklist to view your progress.')}</p>`;
     return;
   }
-  el.innerHTML = assessAttempt(chosen,attempt).groups.map(group => `<details ${el.querySelector(`details[data-group="${escape(group.id)}"]`)?.open ? 'open' : ''} data-group="${escape(group.id)}">
-    <summary><span>${escape(field(group,'title'))}</span><small>${group.rows.filter(row => !row.optional && row.status === 'done').length}/${group.rows.filter(row => !row.optional).length}</small></summary>
+  const open = new Set([...el.querySelectorAll('details[open]')].map(item => item.dataset.group));
+  el.innerHTML = result.groups.map(group => `<details ${open.has(group.id) ? 'open' : ''} data-group="${escape(group.id)}">
+    <summary><span>${escape(field(group,'title'))}</span><small>${group.rows.filter(row => !row.optional && row.status === 'done').length}/${group.rows.filter(row => !row.optional).length}</small>${icon('chevron-down')}</summary>
     <ul>${group.rows.map(row => `<li>${icon(row.status === 'done' ? 'check' : row.status === 'partial' ? 'clock' : 'square')}<span>${escape(field(row,'label'))}</span></li>`).join('')}</ul>
   </details>`).join('');
+}
+function updateDossierList(panelId,html) {
+  const element=app.querySelector('#'+panelId);
+  if (element.dataset.rendered === html) return;
+  const nearEnd=element.scrollHeight-element.scrollTop-element.clientHeight<28;
+  const wasRendered=Boolean(element.dataset.rendered);
+  element.dataset.rendered=html;
+  element.innerHTML=html;
+  if (nearEnd && !element.hidden) {
+    const animated=wasRendered && !prefs.reduce && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    element.scrollTo({top:element.scrollHeight,behavior:animated ? 'smooth' : 'instant'});
+  }
+}
+function renderDossier() {
+  if (!app.querySelector('#dossier')) return;
+  const result=assessAttempt(chosen,attempt);
+  const findings=recordedFindings(chosen,attempt,result,field);
+  const empty=text => `<p class="dossier-empty">${icon('file-text')}<span>${text}</span></p>`;
+  const count=findings.reduce((sum,item) => sum+(item.sides ? Object.values(item.sides).filter(Boolean).length : 1),0);
+  app.querySelector('.dossier-count').textContent=`(${count})`;
+  for (const [id] of dossierTabs()) {
+    const tab=app.querySelector('#tab-'+id);
+    tab.setAttribute('aria-selected',String(dossierTab===id));
+    tab.tabIndex=dossierTab===id ? 0 : -1;
+    app.querySelector('#dossier-'+id).hidden=dossierTab!==id;
+  }
+  updateDossierList('dossier-findings',findings.length ? `<ol class="dossier-list">${findings.map(item => `<li>
+    <strong>${escape(item.title)}</strong>
+    ${item.sides ? `<dl class="finding-pair">${[['left',L('Kiri','Left')],['right',L('Kanan','Right')]].map(([side,label]) =>
+      `<div><dt>${label}</dt><dd ${item.sides[side] ? '' : 'class="untested"'}>${escape(item.sides[side] || L('Belum diperiksa','Not examined'))}</dd></div>`).join('')}</dl>`
+      : `<p>${escape(item.text)}</p>`}
+  </li>`).join('')}</ol>` : empty(chosen.kind === 'procedure'
+    ? L('Temuan akan muncul setelah Anda menyelesaikan langkah di meja alat.','Findings will appear after you complete a step at the procedure bench.')
+    : L('Belum ada temuan. Pilih Periksa untuk mulai memeriksa pasien.','No findings yet. Choose Examine to begin the examination.')));
+  const history=attempt.transcript || [];
+  updateDossierList('dossier-history',history.length ? `<ol class="dossier-list">${history.map(turn => {
+    const speaker=turn.speaker===chosen.name ? chosen.name : L('Anda','You');
+    return `<li class="${speaker===chosen.name ? 'turn-patient' : 'turn-clinician'}"><strong>${escape(speaker)}</strong><p>${escape(turn.text)}</p></li>`;
+  }).join('')}</ol>` : empty(L('Pertanyaan dan jawaban pasien akan tercatat di sini.','Your questions and the patient’s replies will appear here.')));
+  renderChecklist(result);
+}
+function selectDossierTab(id,moveFocus = false) {
+  if (!dossierTabs().some(([key]) => key===id)) return;
+  dossierTab=id;
+  commit({view:{...attempt.view,dossierTab}});
+  renderDossier();
+  if (id==='history') {
+    const history=app.querySelector('#dossier-history');
+    history.scrollTop=history.scrollHeight;
+  }
+  if (moveFocus) app.querySelector('#tab-'+id)?.focus({preventScroll:true});
 }
 function renderWorkbench() {
   const el = document.querySelector('#procedure-workbench');
   if (!el) return;
-  el.innerHTML=renderProcedureWorkbench(chosen, attempt, prefs.language);
+  el.innerHTML=renderProcedureWorkbench(chosen, attempt, prefs.language, icon);
   bindProcedureWorkbench(el, chosen, attempt, prefs.language, ({workbench,actionId,patientLine,focus}) => {
     if (scene !== 'game' || attempt.endedAt) return;
     if (actionId) perform(actionId,{workbench,patientLine});
@@ -267,7 +344,7 @@ function renderWorkbench() {
       const speech = patientLine ? {speaker:chosen.name,text:patientLine} : null;
       commit({workbench,...(speech ? {lastSpeech:speech,reaction:{pose:'speak'},
         transcript:[...attempt.transcript.slice(-119),speech]} : {})});
-      if (speech) updateStage();
+      if (speech) {updateStage();renderDossier();}
     }
     renderWorkbench();
     focusProcedureWorkbench(el,focus);
@@ -280,32 +357,48 @@ function viewGroups() {
   return chosen.groups.filter(group => available(group).length);
 }
 function renderTray(focus = '') {
-  const tray = document.querySelector('#tray');
+  const tray = app.querySelector('#tray');
   if (!tray) return;
   const open = panel === 'tray';
+  const previousScroll = tray.querySelector('.tray-scroll')?.scrollTop || 0;
+  const sameView = tray.dataset.view === section+'|'+arm;
   tray.hidden = !open;
   app.querySelector('.stage-control [data-act="tray"]').setAttribute('aria-expanded',String(open));
   if (!open) return;
+  tray.dataset.view = section+'|'+arm;
+  const result = assessAttempt(chosen,attempt);
+  const credited = new Set(scoringCriteria(result).flatMap(item => item.credited));
   const rows = viewGroups();
   const group = rows.find(row => row.id === section);
   const actions = group ? available(group) : [];
   const sides = actions.some(row => row.side);
   const list = actions.filter(row => !row.side || !arm || row.side === arm);
   const guided = !timed();
-  tray.innerHTML = `<div class="tray-head"><h2>${group ? escape(field(group,'title')) : labels().tray}</h2><button class="icon-control" data-act="tray" aria-label="${L('Tutup alat','Close exam tools')}">${icon('x')}</button></div>
+  const count = entries => {
+    const core = entries.filter(row => !row.optional);
+    return `<small class="tray-count"><span class="sr-only">${L('Terselesaikan','Completed')}</span>${core.filter(row => credited.has(row.id)).length}/${core.length}</small>`;
+  };
+  tray.innerHTML = `<div class="tray-head"><h2>${group ? escape(field(group,'title')) : labels().tray}</h2>
+    ${group ? count(actions) : ''}<button type="button" class="icon-control" data-act="tray" aria-label="${L('Tutup alat','Close exam tools')}">${icon('x')}</button></div>
     <div class="tray-scroll">${group
       ? `${btn(L('Semua bagian','All sections'),'group','arrow-left','class="plain" data-id=""')}
         ${sides ? `<div class="side-filter" aria-label="${L('Sisi pasien','Patient side')}">
           ${[['',L('Keduanya','Both')],['left',L('Kiri pasien','Patient’s left')],['right',L('Kanan pasien','Patient’s right')]].map(([id,text]) => btn(text,'side',null,`data-id="${id}" aria-pressed="${arm === id}"`)).join('')}
         </div>` : ''}
-        ${list.map(row => `<div class="action-row">
-           <button class="action-main" data-act="perform" data-id="${row.id}" ${attempt.reaction?.action === row.id ? 'aria-current="true"' : ''}>
-              ${guided && attempt.done[row.id] ? icon('check') : icon('chevron-right')}<span>${escape(field(row,'label'))}</span>
+        ${list.map(row => {
+          const status=credited.has(row.id) ? 'done' : attempt.done[row.id] ? 'partial' : 'open';
+          const description=status==='done' ? L('Selesai','Complete') : status==='partial' ? L('Belum selesai','Incomplete') : L('Belum diperiksa','Not examined');
+          return `<div class="action-row">
+           <button type="button" class="action-main" data-act="perform" data-id="${row.id}" data-status="${status}" ${attempt.reaction?.action === row.id ? 'aria-current="true"' : ''}>
+              ${icon(status==='done' ? 'check' : status==='partial' ? 'clock' : 'chevron-right')}<span>${escape(field(row,'label'))}<span class="sr-only">, ${description}</span></span>
            </button>
-           ${guided ? `<button class="icon-control" data-act="hint" data-id="${row.id}" aria-label="${L('Lihat contoh','Show example')}: ${escape(field(row,'label'))}" aria-expanded="${hint === row.id}">${icon('book-open')}</button>` : ''}
+           ${guided ? `<button type="button" class="icon-control" data-act="hint" data-id="${row.id}" aria-label="${L('Lihat contoh','Show example')}: ${escape(field(row,'label'))}" aria-expanded="${hint === row.id}">${icon('book-open')}</button>` : ''}
            ${hint === row.id ? `<p class="hint">${escape(field(row,'practice') || field(row,'why'))}</p>` : ''}
-        </div>`).join('')}`
-      : rows.map(row => `<button class="tray-group" data-act="group" data-id="${row.id}"><span>${escape(field(row,'title'))}</span>${icon('chevron-right')}</button>`).join('')}</div>`;
+        </div>`;
+        }).join('')}`
+      : rows.map(row => `<button type="button" class="tray-group" data-act="group" data-id="${row.id}"><span>${escape(field(row,'title'))}</span>${count(available(row))}${icon('chevron-right')}</button>`).join('')}</div>`;
+  const scroll=tray.querySelector('.tray-scroll');
+  if (sameView) scroll.scrollTop=previousScroll;
   if (focus) {
     const target = [...tray.querySelectorAll('button')].find(node => node.dataset.act === focus && (focus !== 'side' || node.dataset.id === arm));
     target?.focus({preventScroll:true});
@@ -313,56 +406,52 @@ function renderTray(focus = '') {
 }
 function setPanel(value) {
   panel = value;
-  if (attempt && scene === 'game') commit({view:{panel,section,arm}});
+  if (attempt && scene === 'game') commit({view:{...attempt.view,panel,section,arm}});
 }
 function updateStage(animate = true) {
-  const art = document.querySelector('#scene-art');
-  if (!art) return;
-  const target = sceneArt();
-  const sprite = document.querySelector('#patient-sprite');
-  if (art.getAttribute('src') !== target) {
-    art.src = target;
-    if (animate) animateScene(art,'pose');
-  }
-  if (sprite && sprite.getAttribute('src') !== patientSprite()) {
-    sprite.src = patientSprite();
-    if (animate) animateScene(sprite,'pose');
-  }
-  if (sprite && animate && chosen.id !== 'motor-reflex' && attempt.reaction?.action
-      && !prefs.reduce && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    sprite.animate([
-      {translate:'0 0',rotate:'0deg'},
-      {translate:'0 -3px',rotate:attempt.reaction.pose === 'effort' ? '1.4deg' : '.4deg'},
-      {translate:'0 0',rotate:'0deg'},
-    ],{duration:440,easing:'ease-out'});
-  }
-  const line = document.querySelector('#patient-line');
-  const reaction = attempt.reaction;
-  const legacy = reaction && !reaction.action && reaction.speaker === chosen.name;
-  const message = attempt.lastSpeech?.text || (legacy && reaction.text) || field(chosen,'opening') || labels().ready;
-  document.querySelector('#speaker').textContent = chosen.name;
-  if (line.dataset.line !== message) {
+  if (!app.querySelector('#scene-art')) return;
+  if (updateArt(app.querySelector('#scene-art'),sceneArt(),'exam-room') && animate) animateScene(app.querySelector('#scene-art'),'pose');
+  const sprite=app.querySelector('#patient-sprite');
+  if (sprite && updateArt(sprite,patientSprite(),chosen.id === 'motor-reflex' ? 'mira-neutral' : chosen.sprite) && animate) animateScene(sprite,'pose');
+  const illustration=cranialPlate(stationId(),attempt.reaction);
+  const figure=app.querySelector('#exam-plate');
+  const plate=figure.querySelector('img');
+  const changed=updateArt(plate,illustration);
+  figure.hidden=!illustration || plate.dataset.failed === 'true';
+  if (illustration && changed && animate) animateScene(figure,'tray');
+  const line=app.querySelector('#patient-line');
+  const reaction=attempt.reaction;
+  const legacy=reaction && !reaction.action && reaction.speaker===chosen.name;
+  const message=attempt.lastSpeech?.text || (legacy && reaction.text) || field(chosen,'opening') || labels().ready;
+  if (!talkBusy && (line.dataset.line!==message || line.classList.contains('patient-thinking'))) {
     line.dataset.line=message;
+    line.classList.remove('patient-thinking');
     if (animate) animateLine(line,message);
-    else line.textContent = message;
+    else line.textContent=message;
   }
-  const observed = document.querySelector('#observed');
-  const finding = reaction?.observation || '';
-  if (observed.textContent !== finding) observed.textContent = finding;
-  observed.hidden = !finding;
-  document.querySelector('#game').classList.toggle('closeup',stationId() === 'cranial' && !chosen.sprite && target !== '/art/room.webp');
+  const observed=app.querySelector('#observed');
+  const finding=reaction?.observation || '';
+  const findingText=observed.querySelector('span');
+  if (findingText.textContent!==finding) findingText.textContent=finding;
+  observed.hidden=!finding;
 }
 function saveStatus() {
-  const element = document.querySelector('#save-status');
+  const element=app.querySelector('#save-status');
   if (!element) return;
-  const text = localOK ? cloudStatus ? labels()[cloudStatus] || labels().saved : labels().saved : L('Penyimpanan perangkat gagal','Device save failed');
-  if (element.textContent !== text) element.textContent = text;
+  const warning=!localOK || ['syncError','offline'].includes(cloudStatus);
+  const text=!localOK ? L('Progres gagal disimpan di perangkat','Could not save on this device')
+    : cloudStatus==='syncError' ? L('Sinkronisasi tertunda. Progres disimpan di perangkat.','Sync paused. Progress is saved on this device.')
+    : cloudStatus==='offline' ? L('Luring, progres disimpan di perangkat','Offline, progress saved on this device')
+    : cloudStatus==='saving' ? labels().saving
+    : cloudStatus==='synced' ? labels().synced : '';
+  if (element.textContent!==text) element.textContent=text;
+  element.dataset.warning=String(warning);
 }
 function render(forceFocus = true) {
   app.innerHTML = scene === 'game' ? game() : scene === 'review' ? review() : home();
   if (scene === 'game') {
     renderTray();
-    renderChecklist();
+    renderDossier();
     renderWorkbench();
     updateStage(false);
     const input = document.querySelector('#utterance');
@@ -374,24 +463,8 @@ function render(forceFocus = true) {
   }
   if (forceFocus) document.querySelector('#game')?.focus({preventScroll:true});
 }
-function historyDialog(kind) {
-  const log = kind === 'backlog' ? attempt.transcript || [] : attempt.log || [];
-  showDialog(kind === 'backlog' ? labels().log : labels().findings,
-    log.length ? `<ol class="event-log">${log.map(row => `<li><strong>${escape(row.speaker || row.title || '')}</strong><span>${escape(row.text)}</span></li>`).join('')}</ol>`
-      : `<p>${L('Belum ada catatan.','There are no entries yet.')}</p>`);
-  const scroller = overlay.querySelector('.dialog-content');
-  scroller.scrollTop = scroller.scrollHeight;
-}
 function journal() {
-  const items = attempts.map(row => {
-    const encounter = recordCase(row);
-    const rubric = row.endedAt ? assessAttempt(encounter,row) : null;
-    return `<button class="case-file" data-act="${row.endedAt ? 'result' : 'continue'}" data-id="${escape(row.id)}">
-      ${icon(row.endedAt ? 'check' : 'arrow-right')}<span><strong>${escape(field(encounter,'title'))}</strong>
-      <small>${escape(encounter.name)} · ${escape(modeName(row.mode))} · ${displayDate(row.updatedAt)}${row.checklistSeen && stationDuration(row.mode) ? ' · '+L('Checklist terlihat','Checklist viewed') : ''}</small></span>
-      <span>${rubric ? `${rubric.points}/${rubric.total}` : labels().resume}</span></button>`;
-  });
-  showDialog(labels().book,items.length ? `<div class="file-stack">${items.join('')}</div>` : `<p>${L('Stasiun yang Anda kerjakan akan muncul di sini.','Your attempts will appear here.')}</p>`,'case-dialog');
+  showDialog(labels().book,renderLogbook(viewUI,{attempts,recordCase,filter:journalFilter}),'case-dialog journal-dialog');
 }
 const debriefKey = () => attempt.id + ':' + prefs.language;
 const scoringCriteria = result => result.groups.flatMap(group => group.rows);
@@ -407,53 +480,13 @@ function coachSummary(result) {
     <div class="coach-controls">
       ${note.next ? btn(L('Latih bagian ini','Practice this skill'),'drill','repeat-2',`class="gold" data-id="${escape(note.next.id)}"`) : ''}
       ${btn(L('Tanya pembimbing','Ask the tutor'),'tutor','circle-help','class="paper-control"')}
-      ${user && !debriefs.has(key) ? btn(debriefPending.has(key) ? L('Menyiapkan ulasan…','Preparing debrief…') : L('Ulas dengan AI','Review with AI'),'ai-debrief',null,`class="paper-control" ${debriefPending.has(key) ? 'disabled' : ''}`) : ''}
-      ${debriefs.has(key) ? `<small role="status">${note.source === 'ai' ? L('Prioritas dipilih AI','Priority selected by AI') : L('Ulasan lokal tersedia','Local debrief available')}</small>` : ''}
+      ${user && !debriefs.has(key) ? btn(debriefPending.has(key) ? L('Menyiapkan ulasan…','Preparing debrief…') : L('Ulas dengan AI','Review with AI'),'ai-debrief',null,`class="paper-control ${debriefPending.has(key) ? 'is-loading' : ''}" ${debriefPending.has(key) ? 'disabled' : ''}`) : ''}
+      ${debriefs.has(key) ? `<small role="status">${note.source === 'ai' ? L('Prioritas dipilih AI','Priority selected by AI') : L('AI sedang tidak tersedia. Ulasan dari panduan stasiun tetap tersedia.','AI is unavailable. You can still use the debrief from the station guide.')}</small>` : ''}
     </div>
   </section>`;
 }
 function review() {
-  const result = assessAttempt(chosen,attempt);
-  const statusLabels = {done:L('Selesai','Complete'),partial:L('Sebagian','Partial'),missed:L('Terlewat','Missed'),optional:L('Tambahan','Optional')};
-  const groups = result.groups.map(group => ({
-    ...group, rows:group.rows.filter(row => filter === 'all' || ['missed','partial'].includes(row.status)),
-  })).filter(group => group.rows.length);
-  const timeline = result.timeline.filter(event => event.type === 'action');
-  const count = prefs.language === 'en' ? String(result.points) : String(result.points).replace('.',',');
-  return `<main id="game" class="review" tabindex="-1">
-    <header class="review-top">${btn(L('Ke ruang jaga','Back to the desk'),'home','arrow-left','class="quiet"')}${btn(labels().book,'journal','book-open','class="quiet"')}</header>
-    <div class="debrief">
-      <aside class="debrief-summary">
-        <h1>${L('Hasil latihan','Practice results')}</h1><p>${escape(field(chosen,'title'))} · ${escape(chosen.name)}</p>
-        <div class="score">${count}<small>/${result.total}</small></div>
-        <p class="run-note">${result.completed} ${L('selesai','complete')} · ${result.partial} ${L('sebagian','partial')} · ${result.missed} ${L('terlewat','missed')}</p>
-        <p class="run-note">${escape(modeName(attempt.mode))}${attempt.reason === 'timeout' ? ' · '+L('Waktu habis','Time expired') : ''}${stationDuration(attempt.mode) && attempt.checklistSeen ? ' · '+L('Checklist terlihat','Checklist viewed') : ''}</p>
-        ${result.retryIds.length ? btn(L('Ulangi langkah yang kurang','Retry incomplete actions'),'drill','repeat-2','class="gold"') : ''}
-        ${btn(L('Ulangi kasus ini','Replay this case'),'replay','arrow-right','class="quiet"')}
-        ${btn(L('Coba kasus lain','Try another case'),'next-case','folder-open','class="quiet"')}
-        <button data-act="note" class="review-letter">${L('Pesan untukmu','A note for you')}</button>
-      </aside>
-      <section class="debrief-sheet">
-        ${coachSummary(result)}
-        ${result.report ? `<section class="coach-summary"><h2>${L('Laporan temuan','Findings report')}</h2>
-          <p>${result.report.status === 'recorded' ? L('Tersimpan untuk refleksi. Skor diambil dari tindakan yang tercatat.','Saved for reflection. The score comes from recorded actions.') : L('Belum ada laporan yang tercatat.','No report was recorded.')}</p>
-          ${result.report.text ? `<pre>${escape(result.report.text)}</pre>` : ''}</section>` : ''}
-        <div class="sheet-head"><h2>${L('Checklist stasiun','Station checklist')}</h2>
-          <div class="view-toggle">${[['all',L('Semua','All')],['missed',L('Perlu dilatih','Needs practice')],['timeline',L('Urutan tindakan','Timeline')]].map(([key,label]) => btn(label,'filter',null,`data-id="${key}" aria-pressed="${filter === key}"`)).join('')}</div></div>
-        ${filter === 'timeline' ? (timeline.length ? `<ol class="event-log">${timeline.map(event => `<li><strong>${escape(event.title)}</strong><span>${escape(event.text)}</span></li>`).join('')}</ol>` : `<p>${L('Belum ada tindakan.','No actions recorded.')}</p>`)
-          : groups.length ? groups.map(group => `<section class="rubric-group"><h3>${escape(field(group,'title'))}</h3><ul>
-              ${group.rows.map(row => `<li><span class="mark ${row.status}">${statusLabels[row.status]}</span><div>
-                <strong>${escape(field(row,'label'))}</strong><p>${escape(field(row,'why') || '')}</p>
-                ${row.violations.includes('awaiting-comparison') ? `<p>${L('Bandingkan juga dengan sisi lain.','Compare with the other side as well.')}</p>` : ''}
-                ${row.violations.includes('before-required') ? `<p>${L('Selesaikan persiapan lebih dulu: ','Complete preparation first: ')}${escape(row.missing.map(id => field(all(chosen).find(action => action.id === id),'label')).join(', '))}</p>` : ''}
-                ${filter === 'missed' ? btn(L('Latih langkah ini','Practice this action'),'drill','repeat-2',`class="plain row-retry" data-id="${escape(row.id)}"`) : ''}
-                ${row.evidence.length ? `<details><summary>${L('Lihat bukti','See evidence')}</summary><ol class="event-log">${row.evidence.map(event => `<li>${escape(event.title)} · ${escape(event.text)}</li>`).join('')}</ol></details>` : ''}
-              </div></li>`).join('')}</ul></section>`).join('')
-            : `<p>${L('Semua langkah inti selesai.','All core actions are complete.')}</p>`}
-        <footer>${L('Acuan latihan','Practice references')} · ${chosen.references.map(ref => `<a target="_blank" rel="noreferrer" href="${escape(ref.href)}">${escape(ref.title)}</a>`).join(' · ')}</footer>
-      </section>
-    </div>
-  </main>`;
+  return renderDebrief(viewUI,{chosen,attempt,filter,coachSummary});
 }
 async function requestDebrief() {
   if (scene !== 'review' || !user) return;
@@ -476,58 +509,80 @@ async function requestDebrief() {
     }
   }
 }
-function tutorDialog() {
-  if (timed() && scene === 'game') return;
-  tutorTurns=[];
-  showDialog(L('Tanya pembimbing','Ask the tutor'),`
-    <div class="coach-prompts">${coachPrompts(chosen,prefs.language).map(prompt => btn(prompt.label,'coach-topic',null,`class="paper-control" data-id="${escape(prompt.id)}"`)).join('')}</div>
+function tutorContent() {
+  return `<div class="coach-prompts">${coachPrompts(chosen,prefs.language).map(prompt => btn(prompt.label,'coach-topic',null,`class="paper-control" data-id="${escape(prompt.id)}"`)).join('')}</div>
     <div class="coach-turns" aria-live="polite" id="coach-turns"></div>
     <form id="coach-form" class="coach-form"><label class="sr-only" for="coach-question">${L('Pertanyaan untuk pembimbing','Question for the tutor')}</label>
       <input id="coach-question" name="question" placeholder="${L('Tanya tentang stasiun ini…','Ask about this station…')}" maxlength="420" required>
       <button class="gold">${labels().send}</button>
-    </form><p class="input-status" id="coach-status" role="status"></p>`,'tutor-dialog');
+    </form><p class="input-status" id="coach-status" role="status"></p>`;
+}
+function tutorDialog() {
+  if (scene === 'game') {
+    if (timed()) return;
+    const pane=app.querySelector('#dossier-tutor');
+    pane.hidden=!pane.hidden;
+    app.querySelector('[data-act="tutor"]').setAttribute('aria-expanded',String(!pane.hidden));
+    if (!pane.hidden) {
+      if (!pane.firstElementChild) {
+        tutorTurns=[];
+        pane.innerHTML=tutorContent();
+      }
+      pane.querySelector('#coach-question').focus();
+    }
+    return;
+  }
+  tutorTurns=[];
+  showDialog(L('Tanya pembimbing','Ask the tutor'),tutorContent(),'tutor-dialog');
   overlay.querySelector('#coach-question')?.focus();
 }
 async function tutorTurn(text, topic, level) {
-  const dialog=overlay.querySelector('.tutor-dialog[open]');
-  if (!dialog || tutorBusy || (timed() && scene === 'game')) return;
-  const turnArea=dialog.querySelector('#coach-turns');
+  const container=overlay.querySelector('.tutor-dialog[open]') || app.querySelector('#dossier-tutor:not([hidden])');
+  if (!container || tutorBusy || (timed() && scene === 'game')) return;
+  const turnArea=container.querySelector('#coach-turns');
   const prev=tutorTurns.at(-1)?.reply.topic;
   const controller=new AbortController();
   coachAbort=controller;
   tutorBusy=true;
-  dialog.querySelector('#coach-form button').disabled=true;
-  const status=dialog.querySelector('#coach-status');
+  const send=container.querySelector('#coach-form button');
+  send.disabled=true;
+  send.classList.add('is-loading');
+  const status=container.querySelector('#coach-status');
   status.textContent=L('Menyiapkan jawaban…','Preparing a reply…');
   const fields={kind:'tutor',language:prefs.language,text,topic,level,previousTopic:prev,model:attempt.model || prefs.model,signal:controller.signal};
-  let reply;
+  let reply, token;
   try {
-    reply=await askCoach(chosen,{...fields,accessToken:user && !topic ? await getAccessToken() : null});
+    token=user && !topic ? await getAccessToken() : null;
+    reply=await askCoach(chosen,{...fields,accessToken:token});
   } catch {
     if (!controller.signal.aborted) reply=coachLocally(chosen,fields);
+  } finally {
+    if (coachAbort === controller) {
+      tutorBusy=false;
+      coachAbort=null;
+    }
   }
-  if (!reply || !dialog.isConnected || controller.signal.aborted) return;
-  tutorBusy=false;
-  coachAbort=null;
-  status.textContent='';
-  dialog.querySelector('#coach-form button').disabled=false;
+  if (!reply || !container.isConnected || controller.signal.aborted) return;
+  status.textContent=user && !topic && reply.source !== 'ai'
+    ? L('Jawaban AI tidak tersedia. Pembimbing memakai panduan stasiun.','No AI reply available. The tutor is using the station guide.') : '';
+  send.disabled=false;
+  send.classList.remove('is-loading');
   tutorTurns.push({text,reply});
   turnArea.innerHTML=tutorTurns.map(turn => `<div class="coach-turn user-turn">${escape(turn.text)}</div>
     <div class="coach-turn"><p>${escape(turn.reply.text)}</p>
     ${turn.reply.reference ? `<a target="_blank" rel="noreferrer" href="${escape(turn.reply.reference.href)}">${escape(turn.reply.reference.title)}</a>` : ''}</div>`).join('')+
     (reply.topic && reply.level !== 'example' ? btn(L('Lihat contoh','Show an example'),'coach-example',null,`class="paper-control" data-id="${escape(reply.topic)}"`) : '');
-  turnArea.scrollTop=turnArea.scrollHeight;
-  dialog.querySelector('#coach-question')?.focus({preventScroll:true});
+  if (!container.hidden) container.querySelector('#coach-question')?.focus();
 }
-function finishDialog(reportOnly = false) {
+function finishDialog() {
   const competition = attempt.mode === 'competition';
-  showDialog(reportOnly ? L('Laporan temuan','Findings report') : labels().finish,`
-    <form id="end-station" data-report-only="${reportOnly}">
-      <p>${reportOnly ? L('Ringkas temuan utama Anda. Waktu stasiun terus berjalan.','Summarize your main findings. The station clock keeps running.') : L('Kirim stasiun dan lihat checklist latihan?','Submit the station and review your practice checklist?')}</p>
+  showDialog(labels().finish,`
+    <form id="end-station">
+      <p>${L('Kirim stasiun dan lihat checklist latihan?','Submit the station and review your practice checklist?')}</p>
       ${competition ? `<label class="report-label" for="competition-report">${L('Laporan temuan','Findings report')}</label>
-        <textarea class="report-field" name="report" id="competition-report" rows="5" maxlength="1800">${escape(attempt.report?.text || attempt.report || '')}</textarea>` : ''}
+        <textarea class="report-field" name="report" id="competition-report" rows="5" maxlength="1800">${escape(reportDraft)}</textarea>` : ''}
       <div class="dialog-actions">${btn(labels().back,'close',null,'type="button" class="paper-control"')}
-        <button class="gold">${reportOnly ? L('Simpan laporan','Save report') : L('Lihat hasil','See results')}</button></div>
+        <button class="gold">${L('Lihat hasil','See results')}</button></div>
     </form>`);
 }
 function refreshAccount() {
@@ -541,22 +596,7 @@ function refreshAccount() {
        <button class="gold">${email ? L('Verifikasi','Verify') : L('Kirim kode','Send code')}</button></div></form>`);
 }
 function settings() {
-  showDialog(labels().settings,`<div class="preferences">
-    <label>${L('Bahasa antarmuka dan pasien','Interface and patient language')}<select id="language">
-      <option value="id" ${prefs.language === 'id' ? 'selected' : ''}>Bahasa Indonesia</option>
-      <option value="en" ${prefs.language === 'en' ? 'selected' : ''}>English</option></select></label>
-    <fieldset><legend>${L('Model pasien untuk sesi baru','Patient model for new attempts')}</legend>
-      ${models.map(model => `<label class="model-choice"><input type="radio" name="model" value="${escape(model.id)}" ${prefs.model === model.id ? 'checked' : ''}><span>
-        <strong>${escape(model.name || model.label)} <small>${escape(field(model,'label'))}</small></strong>
-        <span>${escape(field(model,'description') || '')}</span></span></label>`).join('')}
-      <p class="secondary-copy">${L('Tarif model ditampilkan dalam USD per juta token masukan / keluaran.','Prices are USD per million input / output tokens.')}</p>
-      <p class="secondary-copy">${L('Model membantu memahami pertanyaan. Temuan dan penilaian mengikuti kasus.','The model interprets questions. Findings and scoring follow the case.')}</p>
-    </fieldset>
-    <label class="check-setting"><input id="autoDebrief" type="checkbox" ${prefs.autoDebrief ? 'checked' : ''}>${L('Ulas dengan AI setelah stasiun','Review with AI after each station')}</label>
-    <label class="check-setting"><input id="sound" type="checkbox" ${prefs.sound ? 'checked' : ''}>${L('Efek suara','Sound effects')}</label>
-    <label class="check-setting"><input id="reduce" type="checkbox" ${prefs.reduce ? 'checked' : ''}>${L('Kurangi gerakan','Reduce motion')}</label>
-    ${isCloudConfigured ? btn(user ? L('Akun dan sinkronisasi','Account and sync') : L('Masuk untuk AI dan mikrofon','Sign in for AI and microphone'),'account','cloud','class="paper-control"') : `<p class="secondary-copy">${L('Mode lokal aktif. Pertanyaan latihan tetap dapat digunakan.','Local mode is active. Practice questions are available.')}</p>`}
-  </div>`);
+  showDialog(labels().settings,renderSettings(viewUI,{prefs,models,user,isCloudConfigured}),'settings-dialog');
 }
 function persist() {
   localOK = saveLocal(attempts,user?.id);
@@ -596,7 +636,7 @@ async function flush() {
     cloudStatus = 'synced';
   } catch {
     failed = true;
-    cloudStatus = '';
+    cloudStatus = navigator.onLine ? 'syncError' : 'offline';
   } finally {
     syncing = false;
     saveStatus();
@@ -619,7 +659,7 @@ async function pull(id) {
     }
     persist();
     if (scene === 'home' && !overlay.querySelector('dialog')) render(false);
-  } catch { cloudStatus=''; } finally {
+  } catch { if (user?.id === id) {cloudStatus=navigator.onLine ? 'syncError' : 'offline';saveStatus();} } finally {
     cloudFetching=false;
     if (user?.id && user.id !== id) void pull(user.id);
     else void flush();
@@ -632,6 +672,9 @@ function commit(data) {
 }
 function stopInput() {
   recorder.cancel();
+  coachAbort?.abort();
+  coachAbort=null;
+  tutorBusy=false;
   talkRequest?.abort();
   talkRequest = null;
   talkBusy = false;
@@ -650,6 +693,8 @@ function openAttempt(item) {
   arm = item.view?.arm || '';
   hint = '';
   filter = 'all';
+  dossierTab = item.view?.dossierTab || (stationDuration(item.mode) ? 'findings' : 'checklist');
+  reportDraft = typeof item.report === 'string' ? item.report : item.report?.text || '';
   scene = item.endedAt ? 'review' : 'game';
   if (scene === 'game' && chosen.sprite === 'nisa') {
     for (const pose of ['pause','reassured']) new Image().src = `/art/nisa-${pose}.webp`;
@@ -669,7 +714,7 @@ function start(mode, target = []) {
 }
 function updatedResult(item, reason) {
   const report = item.mode === 'competition' && attempt?.id === item.id
-    ? overlay.querySelector('#competition-report')?.value ?? item.report
+    ? overlay.querySelector('#competition-report')?.value ?? reportDraft
     : item.report;
   return {...item,report,endedAt:reason === 'timeout' ? Number(new Date(item.startedAt)) + stationDuration(item.mode) : Date.now(),updatedAt:Math.max(Date.now(),item.updatedAt+1),reason};
 }
@@ -685,6 +730,7 @@ function remaining() {
   return Number(new Date(attempt.startedAt)) + stationDuration(attempt.mode) - Date.now();
 }
 function tick() {
+  paintMicClock();
   if (scene !== 'game' || !timed()) return;
   const ms = remaining();
   if (ms <= 0) return end('timeout');
@@ -722,14 +768,18 @@ function perform(id,{workbench,patientLine}={}) {
       : L('Persiapan yang diperlukan: ','Required preparation: ')+names;
     const recorded = timed() ? recordStationAction(attempt,row,{title:field(row,'label'),text:observation}) : {};
     commit({...recorded,reaction:{observation}});
-    if (timed()) renderChecklist();
+    if (timed()) {
+      renderDossier();
+      renderTray();
+      app.querySelector('[data-act="perform"][data-id="'+id+'"]')?.focus({preventScroll:true});
+    }
     updateStage();
     return;
   }
   const observation=field(row,'observation');
   const response=field(row,'response');
   const pose = { 'close-eyes':'closed','puff-cheeks':'cheeks','face-touch':'closed','tongue-out':'tongue' }[id] || row.pose;
-  const spoken = patientLine || (!workbench && response !== observation && !response.startsWith('Pasien ') && !response.startsWith('The patient ') ? response : '');
+  const spoken = patientLine || (!workbench && response && response !== observation && !/^(Pasien|The patient)\b/u.test(response) ? response : '');
   const speech = spoken ? {speaker:chosen.name,text:spoken} : null;
   const recorded=recordStationAction(attempt,row,{title:field(row,'label'),text:observation});
   hint='';
@@ -737,7 +787,7 @@ function perform(id,{workbench,patientLine}={}) {
     lastSpeech:speech,transcript:[...attempt.transcript.slice(-119),speech],
   } : {})});
   playCue('exam');
-  renderChecklist();
+  renderDossier();
   renderTray();
   if (!workbench) app.querySelector('[data-act="perform"][data-id="'+id+'"]')?.focus({preventScroll:true});
   updateStage();
@@ -745,34 +795,90 @@ function perform(id,{workbench,patientLine}={}) {
 function draftStatus() {
   const node = app.querySelector('#input-status');
   const send = app.querySelector('.send');
-  if (send) send.disabled = talkBusy || voiceState === 'transcribing' || voiceState === 'recording';
+  const isBusy = ['requesting','recording','transcribing'].includes(voiceState);
+  if (send) {
+    send.disabled = talkBusy || isBusy;
+    send.classList.toggle('is-loading',talkBusy || voiceState === 'transcribing');
+  }
+  const line=app.querySelector('#patient-line');
+  if (talkBusy && line && !line.classList.contains('patient-thinking')) {
+    line.classList.add('patient-thinking');
+    line.textContent=L('Pasien sedang merespons…','The patient is responding…');
+  }
   if (node) {
     const statuses = {
-      recording:L('Merekam… tekan tombol mikrofon untuk berhenti.','Recording… press the mic again to stop.'),
-      requesting:L('Menunggu izin mikrofon…','Waiting for microphone permission…'),
-      transcribing:L('Mengubah rekaman ke teks…','Transcribing your recording…'),
+      recording:L('Tekan mikrofon untuk berhenti.','Press the mic to stop.'),
+      requesting:L('Menunggu izin mikrofon. Tekan untuk membatalkan.','Waiting for microphone permission. Press to cancel.'),
+      transcribing:L('Menyalin rekaman ke teks. Tekan mikrofon untuk membatalkan.','Transcribing the recording. Press the mic to cancel.'),
       error:voiceError,
     };
-    node.textContent = statuses[voiceState] || (talkBusy ? L('Pasien sedang merespons…','The patient is responding…') : inputAssist);
+    node.textContent = statuses[voiceState] || inputAssist;
   }
 }
+function paintMicClock() {
+  if (voiceState !== 'recording') return;
+  const hud=app.querySelector('.mic-readout');
+  if (!hud) return;
+  const ms=Math.max(0,maxRecordingMs-(performance.now()-voiceStarted));
+  hud.querySelector('progress').value=ms;
+  const output=hud.querySelector('output');
+  const seconds=`${Math.ceil(ms/1000)} s`;
+  if (seconds !== output.textContent) output.textContent=seconds;
+}
 function voiceUI() {
-  const mic = app.querySelector('#mic');
+  const mic=app.querySelector('#mic');
   if (mic) {
-    const recording = voiceState === 'recording';
-    mic.classList.toggle('recording',recording);
-    mic.setAttribute('aria-pressed',String(recording));
-    mic.setAttribute('aria-label',recording ? L('Hentikan rekaman','Stop recording') : L('Rekam pertanyaan','Record question'));
-    mic.innerHTML = icon(recording ? 'square' : 'mic');
+    const available=Boolean(user && canRecordVoice());
+    const active=['recording','requesting','transcribing'].includes(voiceState);
+    const recording=voiceState === 'recording';
+    const unavailable=!user ? (isCloudConfigured
+      ? L('Masuk di Pengaturan untuk menggunakan mikrofon.','Sign in from Settings to use the mic.')
+      : L('Mikrofon memerlukan layanan suara dan akun. Anda dapat mengetik.','Voice needs a configured service and an account. You can type.'))
+      : L('Browser ini tidak dapat merekam. Anda dapat mengetik.','This browser cannot record. You can type.');
+    const caption=!available ? unavailable : recording ? L('Hentikan rekaman','Stop recording')
+      : active ? L('Batalkan masukan suara','Cancel voice input') : L('Rekam pertanyaan','Record question');
+    mic.disabled=!available;
+    mic.dataset.state=voiceState;
+    mic.classList.toggle('is-loading',voiceState==='transcribing');
+    mic.setAttribute('aria-pressed',String(active));
+    mic.setAttribute('aria-label',caption);
+    mic.parentElement.title=caption;
+    app.querySelector('#mic-description').textContent=!available ? unavailable : '';
+    mic.innerHTML=icon(!available ? 'mic-off' : recording ? 'square' : active ? 'loader-circle' : 'mic');
+    app.querySelector('.mic-readout').hidden=!recording;
+    paintMicClock();
   }
   draftStatus();
+}
+function voiceMessage(code) {
+  const messages = {
+    microphone_denied: ['Izin mikrofon ditolak. Ubah izin browser atau ketik pertanyaan.','Microphone permission was denied. Check browser permissions or type your question.'],
+    no_microphone: ['Mikrofon tidak ditemukan atau sedang digunakan. Periksa perangkat, lalu coba lagi.','The microphone is unavailable or already in use. Check the device and try again.'],
+    empty_audio: ['Ucapan belum terdengar. Dekatkan mikrofon dan coba lagi.','No clear speech was detected. Move closer to the microphone and try again.'],
+    audio_too_large: ['Rekaman terlalu besar. Coba ucapkan pertanyaan yang lebih singkat.','The recording is too large. Try asking a shorter question.'],
+    voice_timeout: ['Transkripsi memakan waktu terlalu lama. Coba lagi atau ketik pertanyaan.','Transcription took too long. Try again or type your question.'],
+    not_authorized: ['Sesi berakhir. Masuk kembali untuk merekam.','Your session ended. Sign in again to record.'],
+    auth_required: ['Sesi berakhir. Masuk kembali untuk merekam.','Your session ended. Sign in again to record.'],
+    auth_unavailable: ['Akun belum dapat diverifikasi. Periksa koneksi atau ketik pertanyaan.','Your account could not be verified. Check the connection or type your question.'],
+    quota_unavailable: ['Batas rekaman belum dapat diperiksa. Coba lagi nanti atau ketik.','The recording limit could not be checked. Try again later or type.'],
+    service_unavailable: ['Layanan mikrofon belum siap. Anda dapat mengetik.','The voice service is unavailable. You can type.'],
+    not_invited: ['Akun ini belum mendapat akses suara. Anda dapat mengetik.','This account does not have voice access. You can type.'],
+    quota_exhausted: ['Batas rekaman hari ini tercapai. Anda tetap dapat mengetik.','The daily recording limit has been reached. You can still type.'],
+    not_configured: ['Layanan suara belum dikonfigurasi. Anda dapat mengetik.','Voice is not configured. You can type.'],
+    voice_unavailable: ['Layanan suara sedang tidak tersedia. Ketik pertanyaan atau coba lagi nanti.','Voice is temporarily unavailable. Type your question or try again later.'],
+    unsupported: ['Format mikrofon tidak didukung. Coba browser lain atau ketik pertanyaan.','This microphone format is unsupported. Try another browser or type your question.'],
+    invalid_audio: ['Rekaman tidak terbaca. Buat rekaman baru atau ketik pertanyaan.','The recording could not be read. Record again or type your question.'],
+    transcript_too_long: ['Hasil transkripsi terlalu panjang. Rekam pertanyaan yang lebih singkat.','The transcript is too long. Record a shorter question.'],
+    recording_failed: ['Mikrofon gagal merekam. Coba lagi atau ketik pertanyaan.','The microphone could not record. Try again or type your question.'],
+  };
+  return L(...(messages[code?.toLowerCase()] || ['Transkripsi gagal. Periksa koneksi dan coba lagi, atau ketik.','Transcription failed. Check the connection and try again, or type.']));
 }
 const recorder = createVoiceRecorder({
   getAccessToken,
   onState(state, code) {
     voiceState=state;
-    voiceError=code === 'microphone_denied' ? L('Izin mikrofon ditolak. Anda dapat mengetik atau memakai frasa.','Microphone permission was denied. You can type or use a phrase.')
-      : L('Rekaman belum dapat ditranskripsi. Coba lagi atau ketik pertanyaan.','The recording could not be transcribed. Try again or type your question.');
+    if (state === 'recording') voiceStarted=performance.now();
+    voiceError=state === 'error' ? voiceMessage(code) : '';
     voiceUI();
   },
   onTranscript(text) {
@@ -782,7 +888,9 @@ const recorder = createVoiceRecorder({
     suggested=undefined;
     input.value=draft;
     input.focus();
-    inputAssist=L('Periksa teks sebelum mengirim.','Review the transcript before sending.');
+    inputAssist=text.length > maxPatientText
+      ? L('Ringkas hasil transkripsi menjadi 420 karakter sebelum mengirim.','Shorten the transcript to 420 characters before sending.')
+      : L('Periksa teks sebelum mengirim.','Review the transcript before sending.');
     draftStatus();
   },
 });
@@ -829,11 +937,18 @@ async function ask(text, intent) {
   commit({reaction,lastSpeech:{speaker:chosen.name,text:response},transcript,lastIntent:result.intent,explainedInDialogue});
   playCue('reply');
   updateStage();
+  renderDossier();
 }
 document.addEventListener('click',async event => {
   const button=event.target.closest('[data-act]');
+  if (scene === 'game' && app.querySelector('#ideas')?.hidden === false
+      && !event.target.closest('#ideas,[data-act="ideas"]')) {
+    const focusedInIdeas=Boolean(document.activeElement.closest('#ideas'));
+    renderIdeas(false);
+    if (focusedInIdeas && !button) app.querySelector('[data-act="ideas"]')?.focus({preventScroll:true});
+  }
   if (!button) return;
-  const {act,id,mode} = button.dataset;
+  const {act,id} = button.dataset;
   if (scene === 'game' && timed() && remaining() <= 0) {
     end('timeout'); return;
   }
@@ -842,9 +957,13 @@ document.addEventListener('click',async event => {
   if (act === 'account') refreshAccount();
   if (act === 'files') {playCue('paper'); files();}
   if (act === 'brief' && caseById.has(id)) brief(caseById.get(id));
-  if (act === 'start' && encounterById.has(id)) {chosen=encounterById.get(id); closeDialog(); start(mode);}
   if (act === 'continue' || act === 'result') openAttempt(attempts.find(row => row.id === id));
-  if (act === 'journal') journal();
+  if (act === 'journal') {journalFilter='all';journal();}
+  if (act === 'journal-filter') {
+    journalFilter=id;
+    journal();
+    overlay.querySelector('[data-act="journal-filter"][data-id="'+id+'"]')?.focus({preventScroll:true});
+  }
   if (act === 'home') {
     if (scene === 'game') showDialog(L('Kembali ke ruang jaga?','Return to the desk?'),`
       <p>${timed() ? L('Progres disimpan. Waktu terus berjalan.','Your progress is saved. The clock keeps running.') : L('Progres disimpan. Anda dapat melanjutkan nanti.','Your progress is saved. You can resume anytime.')}</p>
@@ -858,10 +977,12 @@ document.addEventListener('click',async event => {
     renderChecklist();
     playCue('paper');
   }
+  if (act === 'dossier-tab') selectDossierTab(id,true);
+  if (act === 'bench') app.querySelector('#procedure-bench-title')?.focus();
   if (act === 'tray') {
     setPanel(panel === 'tray' ? '' : 'tray');
     renderTray();
-    if (panel) {animateScene(app.querySelector('#tray'),'tray'); app.querySelector('#tray button')?.focus();}
+    if (panel) {animateScene(app.querySelector('#tray'),'tray'); app.querySelectorAll('#tray button')[1]?.focus();}
     else app.querySelector('.stage-control [data-act="tray"]')?.focus();
     playCue('select');
   }
@@ -878,10 +999,9 @@ document.addEventListener('click',async event => {
     app.querySelector('[data-act="hint"][data-id="'+id+'"]')?.focus({preventScroll:true});
   }
   if (act === 'perform') perform(id);
-  if (act === 'backlog' || act === 'findings') historyDialog(act);
   if (act === 'ideas') {
     renderIdeas(app.querySelector('#ideas').hidden);
-    app.querySelector('#ideas button')?.focus();
+    (app.querySelector('#ideas').hidden ? button : app.querySelector('#ideas button'))?.focus();
   }
   if (act === 'suggest') {
     const options = chosen.suggestions.filter(s => !timed() || !s.coach);
@@ -903,7 +1023,13 @@ document.addEventListener('click',async event => {
     else if (voiceState === 'transcribing' || voiceState === 'requesting') recorder.cancel();
     else if (!talkBusy) void recorder.start();
   }
-  if (act === 'finish' || act === 'report') finishDialog(act === 'report');
+  if (act === 'finish') finishDialog();
+  if (act === 'report') {
+    const form=app.querySelector('#dossier-report');
+    form.hidden=!form.hidden;
+    button.setAttribute('aria-expanded',String(!form.hidden));
+    if (!form.hidden) form.elements.report.focus();
+  }
   if (act === 'filter') {filter=id; render(false); app.querySelector(`[data-act="filter"][data-id="${id}"]`)?.focus();}
   if (act === 'drill') {
     const targets=retryTarget(assessAttempt(chosen,attempt),id);
@@ -925,16 +1051,36 @@ document.addEventListener('click',async event => {
 });
 document.addEventListener('input',event => {
   if (event.target.id === 'utterance') draft=event.target.value;
+  if (['dossier-report-field','competition-report'].includes(event.target.id)) reportDraft=event.target.value;
 });
 document.addEventListener('change',event => {
   const input=event.target;
   if (input.id === 'language' && ui[input.value]) {
     prefs.language=input.value; applyPrefs(); render(false); settings();
+    overlay.querySelector('#language')?.focus({preventScroll:true});
   }
   if (input.name === 'model' && models.some(model => model.id === input.value)) {prefs.model=input.value; applyPrefs();}
   if (['sound','reduce','autoDebrief'].includes(input.id)) {prefs[input.id]=input.checked; applyPrefs(); if (input.id === 'sound') playCue('select');}
 });
 document.addEventListener('submit',async event => {
+  if (event.target.id === 'station-ticket') {
+    event.preventDefault();
+    const encounter=encounterById.get(event.target.dataset.id);
+    if (!encounter) return;
+    const mode=event.target.elements['station-mode'].value;
+    if (!['practice','exam','competition'].includes(mode) || (encounter.kind === 'procedure' && mode !== 'practice')) return;
+    chosen=encounter;
+    closeDialog();
+    start(mode);
+  }
+  if (event.target.id === 'dossier-report') {
+    event.preventDefault();
+    if (scene !== 'game' || attempt.mode !== 'competition') return;
+    if (remaining() <= 0) return end('timeout');
+    reportDraft=event.target.elements.report.value.trim();
+    commit({report:reportDraft});
+    event.target.querySelector('#dossier-report-status').textContent=L('Laporan tersimpan.','Report saved.');
+  }
   if (event.target.id === 'coach-form') {
     event.preventDefault();
     const text=event.target.elements.question.value.trim();
@@ -946,10 +1092,9 @@ document.addEventListener('submit',async event => {
     event.preventDefault();
     if (scene !== 'game') return;
     if (timed() && remaining() <= 0) return end('timeout');
-    const isReport=event.target.dataset.reportOnly === 'true';
-    if (attempt.mode === 'competition') commit({report:event.target.elements.report.value.trim()});
+    if (attempt.mode === 'competition') reportDraft=event.target.elements.report.value.trim();
     closeDialog();
-    if (!isReport) end('submitted');
+    end('submitted');
   }
   if (event.target.id === 'chat') {
     event.preventDefault();
@@ -978,6 +1123,16 @@ document.addEventListener('submit',async event => {
   }
 });
 document.addEventListener('keydown',event => {
+  const currentTab=event.target.closest('[role="tab"][data-act="dossier-tab"]');
+  if (currentTab && ['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) {
+    event.preventDefault();
+    const tabs=dossierTabs();
+    const index=tabs.findIndex(([id]) => id===currentTab.dataset.id);
+    const next=event.key==='Home' ? 0 : event.key==='End' ? tabs.length-1
+      : (index + (event.key==='ArrowRight' ? 1 : tabs.length-1)) % tabs.length;
+    selectDossierTab(tabs[next][0],true);
+    return;
+  }
   if (scene !== 'game' || event.key !== 'Escape' || overlay.querySelector('dialog[open]')) return;
   if (app.querySelector('#ideas')?.hidden === false) {
     renderIdeas(false);
@@ -1006,7 +1161,19 @@ setupCloud(next => {
   if (user) void pull(user.id);
 });
 window.addEventListener('online',() => { if (user) void pull(user.id); });
-window.addEventListener('offline',() => {cloudStatus=''; saveStatus();});
+window.addEventListener('offline',() => {if (user) {cloudStatus='offline'; saveStatus();}});
+document.addEventListener('error',event => {
+  const image=event.target;
+  if (!(image instanceof HTMLImageElement) || !Object.hasOwn(image.dataset,'fallback')) return;
+  const fallback=image.dataset.fallback;
+  if (fallback && fallback!==image.getAttribute('src')) {
+    image.src=fallback;
+    return;
+  }
+  image.dataset.failed='true';
+  image.hidden=true;
+  if (image.id==='plate-art') image.closest('figure').hidden=true;
+},true);
 window.addEventListener('pagehide',() => recorder.cancel());
 setInterval(tick,250);
 setInterval(sweep,1000);
