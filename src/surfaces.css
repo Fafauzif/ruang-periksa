@@ -517,3 +517,27 @@
   }
   .picker-index button:last-child { grid-column: 1 / -1; }
 }
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .picker-controls { position: static; padding-block: .4rem .4rem; }
+  .picker-index button { min-height: 34px; padding: .24rem .45rem; font-size: .78rem; }
+  .picker-tools { margin-top: .38rem; gap: .35rem; }
+  .picker-search input { min-block-size: 34px; padding-block: .28rem; font-size: .85rem; }
+  .picker-search svg { top: .55rem; }
+  .picker-tools .picker-filters button { min-height: 34px; padding: .24rem .45rem; font-size: .78rem; }
+  .picker-count { margin: .4rem 0 .25rem; font-size: .78rem; }
+  .dossier-card { min-height: 82px; padding: 7px; gap: 8px; grid-template-columns: 76px minmax(0, 1fr); }
+  .dossier-card-body strong { font-size: .92rem; }
+  .dossier-focus { font-size: .76rem; line-height: 1.3; }
+  .ticket-chart { grid-template-columns: 150px minmax(0, 1fr); gap: 10px; }
+  .ticket-preview { min-height: 112px; }
+  .art-mira .dossier-figure { width: 108%; height: 96%; inset-inline: -4%; }
+  .ticket-caption { padding: 4px 7px; font-size: .75rem; }
+  .ticket-notes { padding: 8px 10px; gap: 6px; font-size: .82rem; }
+  .ticket-notes div + div { padding-top: 6px; }
+  .ticket-equipment { margin-top: 8px; }
+  .ticket-equipment summary { min-height: 34px; font-size: .8rem; }
+  .ticket-modes { margin-top: 10px; }
+  .ticket-modes legend { font-size: .82rem; margin-bottom: 4px; }
+  .ticket-mode-face { min-height: 2.8rem; padding: .38rem .48rem; font-size: .8rem; }
+}

@@ -297,10 +297,13 @@
   }
   .desk-objects { display: block; }
   .desk-index { display: none; }
+  .desk-door { --label-y: 72%; --label-x: 42%; }
+  .desk-book { --label-y: 22%; --label-x: 42%; }
+  .desk-bell { --label-y: -8%; --label-x: 56%; }
   .desk-label {
-    font-size: .72rem;
-    min-height: 24px;
-    padding: .2rem .45rem;
+    font-size: .68rem;
+    min-height: 22px;
+    padding: .16rem .38rem;
   }
 }
 

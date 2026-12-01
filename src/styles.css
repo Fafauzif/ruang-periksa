@@ -153,10 +153,11 @@ main:focus, #dialog-title:focus, #procedure-bench-title:focus { outline: 0; }
     max-height: calc(100dvh - 14px);
     border-radius: var(--radius-md);
   }
-  .dialog-head { padding: 7px 14px; }
-  .dialog-head h2 { font-size: 1.15rem; }
-  .dialog-content { padding: 10px 14px; }
-  .dialog-actions { margin-top: 10px; }
+  .dialog-head { padding: 5px 12px; }
+  .dialog-head h2 { font-size: 1.05rem; }
+  .dialog-head .icon-control { inline-size: 32px; min-block-size: 32px; }
+  .dialog-content { padding: 8px 12px; }
+  .dialog-actions { margin-top: 8px; }
 }
 .secondary-copy { color: var(--ink-secondary); font-size: .88rem; }
 input, textarea, select {
