@@ -147,6 +147,17 @@ main:focus, #dialog-title:focus, #procedure-bench-title:focus { outline: 0; }
 }
 .dialog-actions { margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .case-dialog { width: min(900px, calc(100% - 24px)); }
+@media (max-height: 500px) and (orientation: landscape) {
+  .dialog {
+    width: min(820px, calc(100vw - max(20px, env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px))));
+    max-height: calc(100dvh - 14px);
+    border-radius: var(--radius-md);
+  }
+  .dialog-head { padding: 7px 14px; }
+  .dialog-head h2 { font-size: 1.15rem; }
+  .dialog-content { padding: 10px 14px; }
+  .dialog-actions { margin-top: 10px; }
+}
 .secondary-copy { color: var(--ink-secondary); font-size: .88rem; }
 input, textarea, select {
   color-scheme: light; color: var(--ink-primary); background: var(--surface-paper-raised);

@@ -339,3 +339,47 @@
   }
   #dossier, #procedure-workbench, #tray, #exam-workbench { scroll-margin-top: 126px; }
 }
+@media (max-height: 500px) and (orientation: landscape) {
+  .station { padding-bottom: 10px; }
+  .station-hud {
+    position: static;
+    box-shadow: none;
+    background: transparent;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 6px max(12px, env(safe-area-inset-right, 0px)) 6px max(12px, env(safe-area-inset-left, 0px));
+  }
+  .station-hud > .quiet, .station-title, .hud-end { grid-area: auto; padding-block: 0; }
+  .station-title h1 { font-size: 1.02rem; }
+  .timer, .untimed, .station-hud button { min-height: 36px; padding-block: .28rem; font-size: .8125rem; }
+  .station-progress {
+    margin-bottom: 6px;
+    padding-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px));
+  }
+  .station-body {
+    padding-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px));
+    grid-template-columns: clamp(205px, 30vw, 255px) minmax(0, 1fr);
+    grid-template-areas: 'dossier scene';
+    gap: 10px;
+  }
+  .lab .station-body {
+    grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+    grid-template-areas: 'scene bench' 'dossier bench';
+    gap: 10px;
+  }
+  .dossier, .lab .dossier { position: static; height: auto; max-height: none; padding: 8px 10px; }
+  .dossier-panel { max-height: 220px; overflow: auto; padding: .55rem; }
+  .stage-frame { --stage-height: clamp(195px, 58dvh, 275px); }
+  .station-stage { height: var(--stage-height); }
+  .lab .station-stage { height: clamp(180px, 52dvh, 240px); }
+  .stage-ident { top: 6px; left: 6px; padding: .28rem .5rem; font-size: .78rem; }
+  .exam-plate { top: 40px; left: 6px; width: clamp(86px, 18%, 132px); padding: 4px; }
+  .observed { left: 6px; bottom: 6px; padding: .35rem .55rem; font-size: .78rem; max-width: calc(100% - 120px); }
+  .stage-control { right: 6px; bottom: 6px; }
+  .stage-control button { min-height: 36px; padding: .3rem .6rem; font-size: .8125rem; }
+  .dialogue { margin-top: 6px; padding: 8px 10px; }
+  #patient-line { font-size: .92rem; line-height: 1.38; }
+  #chat { margin-top: 6px; gap: 5px; }
+  #chat input, #chat button, .mic-wrap { min-height: 38px; }
+  .tray { position: relative; inset: auto; width: 100%; max-height: 62dvh; margin-top: 6px; }
+}

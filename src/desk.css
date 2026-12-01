@@ -273,6 +273,42 @@
   .desk-frame { transform: translateX(-50%); }
 }
 
+@media (max-height: 500px) and (orientation: landscape) {
+  .desk { min-height: 100dvh; height: 100dvh; }
+  .desk-frame {
+    top: auto;
+    bottom: 0;
+    left: 50%;
+    width: max(100vw, calc(100dvh * var(--scene-ratio)));
+    transform: translateX(-50%);
+  }
+  .desk-brand {
+    top: max(10px, env(safe-area-inset-top, 0px));
+    left: max(16px, env(safe-area-inset-left, 0px));
+  }
+  .desk-brand h1 { font-size: clamp(1.55rem, 3.8vw, 2.25rem); line-height: .96; }
+  .desk-brand p { margin-top: .25rem; font-size: .82rem; width: min(30ch, 46vw); }
+  .desk-settings {
+    top: max(10px, env(safe-area-inset-top, 0px));
+    right: max(12px, env(safe-area-inset-right, 0px));
+    min-height: 36px;
+    padding: .3rem .65rem;
+    font-size: .8125rem;
+  }
+  .desk-objects { display: block; }
+  .desk-index { display: none; }
+  .desk-label {
+    font-size: .72rem;
+    min-height: 24px;
+    padding: .2rem .45rem;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) and (hover: none) {
+  .desk-label { opacity: 1; transform: translate(-50%, calc(-100% - 2px)); }
+  .desk-pin { opacity: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .desk-object *, .desk-object::before, .desk-index-toggle svg:last-child { transition: none; }
 }

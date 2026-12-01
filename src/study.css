@@ -177,6 +177,12 @@
   .circuit-brief > .dossier-art { aspect-ratio: 16/8.5; min-height: 0; }
   .circuit-brief-copy { padding-inline: .35rem; }
 }
+@media (max-height: 500px) and (orientation: landscape) {
+  .drill-art img { max-height: 36dvh; }
+  .editorial-labs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+  .editorial-decks { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; }
+  .editorial-copy { padding: .55rem .65rem; }
+}
 
 .drill-outcome {
   display: grid;

@@ -715,3 +715,15 @@
 .pg-skin-settling .pg-skin-final { opacity: 1; }
 .pg-skin-settling [data-pg-grip="newborn"] { opacity: 0; }
 .pg-skin-settling .pg-skin-target { fill: color-mix(in srgb,var(--accent-brass) 24%,transparent); stroke-dasharray: none; }
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .wb-guide { padding: 8px 10px; }
+  .wb-guide-top h2 { font-size: 1.05rem; }
+  .wb-guide-progress { margin-block: .32rem .4rem; }
+  .wb-mentor { gap: .5rem; }
+  .wb-mentor-portrait { width: 44px; height: 44px; }
+  .wb-mentor-bubble { padding: .4rem .58rem; }
+  .wb-mentor-bubble p { font-size: .82rem; line-height: 1.32; }
+  .wb-body { padding: 8px 10px; max-height: none; overflow: visible; }
+  .pg-stage .pg-canvas { max-height: 56dvh; width: auto; max-width: 100%; margin-inline: auto; }
+}
