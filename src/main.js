@@ -1426,7 +1426,7 @@ document.addEventListener('click',async event => {
   if (act === 'replay') brief(chosen,true);
   if (act === 'next-case') brief(chosen);
   if (act === 'ai-debrief') void requestDebrief();
-  if (act === 'note') showDialog(L('Untukmu','For you'),`<p>Heyyy mimi my loveeely girlll ^^ I made this for you so you can studyyy betterrrr, I hope you like it. I just wanted to say, semangat terus yaaa belajarnyaaa, sayang! Don't forget that I'm your number one supporter okokokok. KAMU PASTI BISAAAA MELEWATI SEGALANYA YAYYY!!</p>`);
+  if (act === 'note') showDialog(L('Untukmu','For you'),'<p></p>');
 
   if (act === 'tutor') tutorDialog();
   if (act === 'coach-topic') void tutorTurn(button.textContent.trim(),id);
