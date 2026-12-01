@@ -98,14 +98,20 @@
   .lab-action { padding-inline: .45rem; font-size: .8125rem; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
-  .clinical-lab { padding: 8px 12px; }
-  .clinical-lab-heading { margin-block-end: 8px; }
-  .clinical-lab-heading h2 { font-size: 1.2rem; }
-  .clinical-lab-heading p { font-size: .82rem; margin-block-start: .2rem; }
-  .clinical-lab-grid { grid-template-columns: minmax(0, 1.15fr) minmax(230px, .85fr); gap: 12px; }
-  .lab-scene, .lab-plate { block-size: clamp(185px, 64dvh, 265px); }
-  .lab-stage-heading { min-block-size: 38px; padding: .24rem .5rem; }
-  .lab-action { min-block-size: 36px; padding: .35rem .55rem; font-size: .8rem; }
+  .clinical-lab { padding: 6px 10px; }
+  .clinical-lab-heading { margin-block-end: 6px; }
+  .clinical-lab-heading h2 { font-size: 1.12rem; }
+  .clinical-lab-heading p { font-size: .78rem; margin-block-start: .15rem; }
+  .clinical-lab-grid { grid-template-columns: minmax(0, 1.15fr) minmax(230px, .85fr); gap: 10px; }
+  .lab-scene, .lab-plate { block-size: clamp(165px, 56dvh, 235px); }
+  .lab-stage-heading { min-block-size: 32px; padding: .18rem .45rem; }
+  .lab-orbit { padding: 4px; gap: 4px; }
+  .lab-tabs { margin-block-end: .45rem; padding-block-end: .4rem; gap: 4px; }
+  .lab-action { min-block-size: 32px; padding: .24rem .45rem; font-size: .76rem; }
+  .lab-note { padding: .45rem .6rem; margin-block: .45rem; font-size: .8rem; line-height: 1.38; }
+  .lab-check { min-block-size: 32px; margin-block-start: .25rem; font-size: .8rem; }
+  .lab-steps, .lab-quiz-options { gap: 4px; }
+  .lab-format-note { margin-block: .3rem .45rem; padding: .35rem .5rem; font-size: .78rem; }
 }
 
 .lab-marker-lines {

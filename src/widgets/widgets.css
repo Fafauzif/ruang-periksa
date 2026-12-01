@@ -513,3 +513,23 @@
 @media (pointer: coarse) {
   .exam-drag-handle { flex-basis: 39px; }
 }
+@media (max-height: 500px) and (orientation: landscape) {
+  .exam-widget { gap: .45rem; padding: .55rem .7rem; }
+  .exam-instrument { gap: .45rem; }
+  .exam-heading h3 { font-size: 1.05rem; }
+  .exam-heading p, .exam-instruction { font-size: .78rem; line-height: 1.35; }
+  .exam-output { min-block-size: 2rem; padding: .42rem .6rem; font-size: .78rem; }
+  .exam-control { min-block-size: 34px; min-inline-size: 34px; padding: .3rem .5rem; font-size: .78rem; }
+  .exam-map-layout, .exam-fundus-layout { grid-template-columns: minmax(150px, .75fr) minmax(200px, 1.25fr); gap: .55rem; }
+  .exam-map { max-block-size: 56dvh; justify-self: center; }
+  .exam-limb { min-block-size: 160px; }
+  .exam-abdomen, .exam-breast { inline-size: min(100%, 220px); }
+  .exam-scope { inline-size: min(100%, 165px); }
+  .exam-speculum-view { min-block-size: 130px; max-block-size: 52dvh; }
+  .exam-speculum-view img { max-block-size: 46dvh; }
+  .exam-eye svg { max-inline-size: 96px; }
+  .exam-slider input { min-block-size: 34px; }
+  .exam-map .exam-map-pin { min-inline-size: 34px; min-block-size: 34px; }
+  .exam-sequence li { padding: .2rem .38rem; font-size: .74rem; }
+  .exam-scrub-rotation .exam-rotary-wheel { inline-size: 6.5rem; }
+}

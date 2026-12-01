@@ -388,5 +388,11 @@
   #patient-line { font-size: .86rem; line-height: 1.32; min-height: 1.2em; }
   #chat { margin-top: 5px; gap: 4px; }
   #chat input, #chat button, .mic-wrap { min-height: 34px; font-size: .84rem; }
+  #ideas { padding: 5px; gap: 4px; margin-top: 5px; }
+  #ideas button { min-height: 32px; padding: .28rem .5rem; font-size: .78rem; }
   .tray { position: relative; inset: auto; width: 100%; max-height: 62dvh; margin-top: 6px; }
+  .tray-head { padding: 4px 8px; }
+  .tray-head h2 { font-size: .95rem; }
+  .tray-group, .action-main { min-height: 34px; padding: .32rem .3rem; font-size: .82rem; }
+  .side-filter button { min-height: 32px; padding: .25rem .45rem; font-size: .76rem; }
 }

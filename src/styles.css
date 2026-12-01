@@ -149,8 +149,8 @@ main:focus, #dialog-title:focus, #procedure-bench-title:focus { outline: 0; }
 .case-dialog { width: min(900px, calc(100% - 24px)); }
 @media (max-height: 500px) and (orientation: landscape) {
   .dialog {
-    width: min(820px, calc(100vw - max(20px, env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px))));
-    max-height: calc(100dvh - 14px);
+    width: min(860px, calc(100vw - max(16px, env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px))));
+    max-height: calc(100dvh - 12px);
     border-radius: var(--radius-md);
   }
   .dialog-head { padding: 5px 12px; }
@@ -158,6 +158,14 @@ main:focus, #dialog-title:focus, #procedure-bench-title:focus { outline: 0; }
   .dialog-head .icon-control { inline-size: 32px; min-block-size: 32px; }
   .dialog-content { padding: 8px 12px; }
   .dialog-actions { margin-top: 8px; }
+  .coach-turns { gap: 5px; margin-block: 6px; }
+  .coach-turn { padding: 6px 9px; font-size: .82rem; line-height: 1.38; }
+  .coach-turn a { min-height: 32px; font-size: .78rem; }
+  .coach-prompts { gap: 4px; margin-bottom: 6px; }
+  .coach-prompts button { min-height: 32px; padding: .28rem .55rem; font-size: .76rem; }
+  .coach-form :is(input, button) { min-block-size: 34px; padding: .3rem .55rem; font-size: .84rem; }
+  #auth input { min-block-size: 36px; margin: 4px 0 8px; padding: .35rem .58rem; font-size: .9rem; }
+  .event-log li { padding: .38rem .15rem; font-size: .82rem; }
 }
 .secondary-copy { color: var(--ink-secondary); font-size: .88rem; }
 input, textarea, select {

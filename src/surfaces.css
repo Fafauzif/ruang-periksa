@@ -540,4 +540,38 @@
   .ticket-modes { margin-top: 10px; }
   .ticket-modes legend { font-size: .82rem; margin-bottom: 4px; }
   .ticket-mode-face { min-height: 2.8rem; padding: .38rem .48rem; font-size: .8rem; }
+  .ticket-practice { margin-top: 8px; font-size: .82rem; }
+  .ticket-actions { margin-top: 8px; gap: 6px; }
+  .ticket-actions button { min-block-size: 36px; padding: .32rem .65rem; font-size: .82rem; }
+
+  .journal-overview { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 6px 8px; margin-bottom: 8px; }
+  .journal-overview dt { font-size: .74rem; }
+  .journal-overview dd { font-size: 1rem; margin-top: 2px; }
+  .journal-controls { gap: 4px 8px; margin-bottom: 6px; }
+  .surface-filters button { min-height: 32px; padding: 3px 8px; font-size: .76rem; }
+  .journal-entry { grid-template-columns: 48px minmax(0, 1fr) auto; min-height: 48px; padding: 4px 6px; gap: 7px; }
+  .journal-ring { width: 1.75rem; }
+
+  .game-settings { gap: 8px; }
+  .settings-section { padding: 7px 10px; }
+  .settings-section h3 { font-size: 1rem; margin-bottom: 4px; }
+  .setting-row { min-height: 34px; padding-block: 3px; font-size: .84rem; }
+  .setting-row select { min-height: 34px; padding: .25rem .45rem; font-size: .84rem; }
+  .settings-advanced > summary { min-height: 36px; font-size: .86rem; }
+  .settings-models .model-choice { min-height: 34px; padding: 4px 0; font-size: .84rem; }
+
+  .review { padding: 0 max(12px, env(safe-area-inset-left, 0px)) 16px max(12px, env(safe-area-inset-right, 0px)); }
+  .review-top { padding-block: 6px; }
+  .review-top button { min-block-size: 34px; padding: .3rem .6rem; font-size: .8rem; }
+  .debrief { grid-template-columns: minmax(210px, .78fr) minmax(0, 1.5fr); gap: 10px; }
+  .debrief-summary { position: static; padding: 9px 10px; }
+  .debrief-cover h1 { font-size: 1.35rem; }
+  .debrief .score { font-size: 1.95rem; margin: 4px 0 2px; }
+  .score-breakdown { margin: 6px 0 8px; padding: 5px; }
+  .score-breakdown dd { font-size: 1rem; }
+  .debrief-actions button { min-height: 34px; padding: .28rem .55rem; font-size: .78rem; }
+  .debrief-sheet > :is(.debrief-card, .coach-summary) { padding: 9px 11px; margin-bottom: 8px; }
+  .debrief-sheet h2 { font-size: 1.12rem; }
+  .case-summary .dossier-art { max-height: 90px; }
+  .rubric-group ul > li { padding: 5px 1px; font-size: .8rem; }
 }
